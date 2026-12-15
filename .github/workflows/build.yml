@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       variant:
-        description: "构建类型（release 需要签名密钥，否则产物为未签名 APK）"
+        description: "构建类型（release 会使用仓库 Secrets 中的签名密钥）"
         type: choice
         options:
           - debug
@@ -63,6 +63,9 @@ jobs:
       - name: Build
         env:
           BUILD_VERSION_NAME: 0.1.3-fork.${{ github.run_number }}
+          SIGN_KEY_BASE64: ${{ secrets.SIGN_KEY_BASE64 }}
+          SIGN_KEY_PWD: ${{ secrets.SIGN_KEY_PWD }}
+          SIGN_KEY_ALIAS: ${{ secrets.SIGN_KEY_ALIAS }}
         run: |
           set -euo pipefail
           VARIANT="${{ inputs.variant }}"
@@ -81,6 +84,20 @@ jobs:
           fi
           echo "task=:app:$TASK abi=${ABI_ARG:-all}"
           ./gradlew ":app:$TASK" $ABI_ARG --stacktrace
+
+      - name: Inspect APK
+        run: |
+          set -eu
+          FOUND=0
+          for f in $(find app/build/outputs/apk -name '*.apk' -type f); do
+            FOUND=1
+            echo "== $f"
+            ls -lh "$f"
+            sha256sum "$f"
+            APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+            "$APKSIGNER" verify --print-certs "$f" || true
+          done
+          [ "$FOUND" = "1" ] || { echo "no apk produced"; exit 1; }
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
