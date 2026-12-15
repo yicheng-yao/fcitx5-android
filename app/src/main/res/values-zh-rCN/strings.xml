@@ -321,4 +321,35 @@
     <string name="keyboard_height_percent_base">键盘高度百分比</string>
     <string name="display_metrics">显示指标 (Resources.getDisplayMetrics)</string>
     <string name="real_size">真实尺寸 (Display.getRealSize)</string>
+
+    <!-- Fork additions: 空格键文字字体 -->
+    <string name="space_label_font">空格键文字字体</string>
+    <string name="space_label_font_default">默认（跟随键盘）</string>
+    <string name="space_label_font_sans_serif">无衬线 (sans-serif)</string>
+    <string name="space_label_font_light">细体 (sans-serif-light)</string>
+    <string name="space_label_font_medium">中等 (sans-serif-medium)</string>
+    <string name="space_label_font_black">粗黑 (sans-serif-black)</string>
+    <string name="space_label_font_serif">衬线 (serif)</string>
+    <string name="space_label_font_monospace">等宽 (monospace)</string>
+    <string name="space_label_font_cursive">手写体 (cursive)</string>
+    <!-- Fork additions: 候选词分隔符 -->
+    <string name="candidate_divider_style">候选词分隔样式</string>
+    <string name="candidate_divider_style_line">分隔线</string>
+    <string name="candidate_divider_style_dot">圆点分隔</string>
+    <string name="candidate_divider_style_none">无分隔（仅靠间距）</string>
+    <string name="candidate_divider_color">分隔符颜色</string>
+    <string name="candidate_divider_color_theme">跟随主题分隔色 (dividerColor)</string>
+    <string name="candidate_divider_color_text">跟随候选文字色</string>
+    <string name="candidate_divider_color_accent">跟随主题强调色</string>
+    <string name="candidate_divider_opacity">分隔符不透明度</string>
+    <string name="candidate_divider_thickness">分隔线粗细</string>
+    <string name="candidate_divider_dot_size">圆点大小</string>
+    <string name="candidate_divider_inset">分隔符两端留白</string>
+    <string name="candidate_item_spacing">候选词左右留白</string>
+    <!-- Fork additions: 逗号键长按菜单 -->
+    <string name="comma_long_press_emoji">长按逗号键：表情</string>
+    <string name="comma_long_press_quick_phrase">长按逗号键：快捷短语</string>
+    <string name="comma_long_press_unicode">长按逗号键：Unicode</string>
+    <string name="comma_long_press_clipboard">长按逗号键：剪贴板</string>
+    <string name="comma_long_press_punctuation">长按逗号键：标点面板</string>
 </resources>
