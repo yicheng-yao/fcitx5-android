@@ -156,49 +156,6 @@ class QuickPhraseKey : KeyDef(
     )
 )
 
-// Items are rebuilt every time the menu is shown, so toggling them in settings
-// takes effect immediately even though the keyboard layout is a static singleton.
-private fun commaPopupMenu(): Popup.Menu = Popup.Menu {
-    val prefs = AppPrefs.getInstance().keyboard
-    val items = mutableListOf<Popup.Menu.Item>()
-    if (prefs.commaLongPressEmoji.getValue()) {
-        items += Popup.Menu.Item(
-            "Emoji",
-            R.drawable.ic_baseline_tag_faces_24,
-            KeyAction.PickerSwitchAction()
-        )
-    }
-    if (prefs.commaLongPressQuickPhrase.getValue()) {
-        items += Popup.Menu.Item(
-            "QuickPhrase",
-            R.drawable.ic_baseline_format_quote_24,
-            KeyAction.QuickPhraseAction
-        )
-    }
-    if (prefs.commaLongPressUnicode.getValue()) {
-        items += Popup.Menu.Item(
-            "Unicode",
-            R.drawable.ic_logo_unicode,
-            KeyAction.UnicodeAction
-        )
-    }
-    if (prefs.commaLongPressClipboard.getValue()) {
-        items += Popup.Menu.Item(
-            "Clipboard",
-            R.drawable.ic_baseline_content_paste_24,
-            KeyAction.ClipboardAction
-        )
-    }
-    if (prefs.commaLongPressPunctuation.getValue()) {
-        items += Popup.Menu.Item(
-            "Punctuation",
-            R.drawable.ic_baseline_text_format_24,
-            KeyAction.PickerSwitchAction(PickerWindow.Key.Punctuation)
-        )
-    }
-    items.toTypedArray()
-}
-
 class CommaKey(
     percentWidth: Float,
     variant: Variant,
@@ -215,7 +172,7 @@ class CommaKey(
     ),
     arrayOf(
         Popup.Preview(","),
-        commaPopupMenu()
+        Popup.Keyboard.Preset(",")
     )
 )
 
@@ -259,13 +216,17 @@ class ReturnKey(percentWidth: Float = 0.15f) : KeyDef(
         Behavior.Press(KeyAction.SymAction(KeySym(FcitxKeyMapping.FcitxKey_Return)))
     ),
     arrayOf(
-        Popup.Menu(
-            arrayOf(
-                Popup.Menu.Item(
-                    "Emoji", R.drawable.ic_baseline_tag_faces_24, KeyAction.PickerSwitchAction()
+        Popup.Menu {
+            if (AppPrefs.getInstance().keyboard.returnLongPressEmojiMenu.getValue()) {
+                arrayOf(
+                    Popup.Menu.Item(
+                        "Emoji",
+                        R.drawable.ic_baseline_tag_faces_24,
+                        KeyAction.PickerSwitchAction(PickerWindow.Key.Emoji)
+                    )
                 )
-            )
-        )
+            } else emptyArray<Popup.Menu.Item>()
+        }
     ),
 )
 
