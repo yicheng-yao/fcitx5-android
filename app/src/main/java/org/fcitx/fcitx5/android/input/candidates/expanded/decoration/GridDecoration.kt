@@ -10,7 +10,6 @@ import android.graphics.drawable.Drawable
 import android.view.View
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import splitties.dimensions.dp
 
 class GridDecoration(val drawable: Drawable) : RecyclerView.ItemDecoration() {
 
@@ -71,9 +70,8 @@ class GridDecoration(val drawable: Drawable) : RecyclerView.ItemDecoration() {
             }
             val top = view.top - lp.topMargin
             val bottom = view.bottom + lp.bottomMargin
-            // make the divider shorter
-            val vInset = parent.dp(8)
-            drawable.setBounds(left, top + vInset, right, bottom - vInset)
+            // the drawable handles its own inset
+            drawable.setBounds(left, top, right, bottom)
             drawable.draw(c)
         }
     }
