@@ -65,9 +65,21 @@ fcitxComponent {
         "libime",
         "fcitx5-chinese-addons"
     )
-    // exclude (delete immediately after install) tables that nobody would use
-    excludeFiles = listOf("cangjie", "erbi", "qxm", "wanfeng").map {
-        "usr/share/fcitx5/inputmethod/$it.conf"
+    // 只保留拼音与英文键盘，其余输入法不进包。
+    // 需要时可在「设置 → 输入法 → 码表 → 导入码表」导入（配套 zip 见 extras/ime-packs）。
+    excludeFiles = buildList {
+        // 上游默认就不装的冷门码表
+        listOf("cangjie", "erbi", "qxm", "wanfeng").forEach {
+            add("usr/share/fcitx5/inputmethod/$it.conf")
+        }
+        // 本分支精简掉的输入法入口
+        listOf("shuangpin", "wbpy", "wbx", "zrm", "db").forEach {
+            add("usr/share/fcitx5/inputmethod/$it.conf")
+        }
+        // 对应码表数据，约 8.6 MB
+        listOf("wbpy", "wbx", "zrm", "db").forEach {
+            add("usr/share/fcitx5/table/$it.main.dict")
+        }
     }
     installPrebuiltAssets = true
 }
