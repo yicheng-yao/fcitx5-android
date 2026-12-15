@@ -6,6 +6,7 @@ package org.fcitx.fcitx5.android.input.keyboard
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Typeface
 import android.view.View
 import androidx.annotation.Keep
 import androidx.core.view.allViews
@@ -16,6 +17,8 @@ import org.fcitx.fcitx5.android.core.KeyStates
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreference
 import org.fcitx.fcitx5.android.data.theme.Theme
+import org.fcitx.fcitx5.android.data.theme.ThemeManager
+import org.fcitx.fcitx5.android.data.theme.ThemePrefs.SpaceLabelFont
 import org.fcitx.fcitx5.android.input.popup.PopupAction
 import splitties.views.imageResource
 
@@ -166,12 +169,33 @@ class TextKeyboard(
 
     override fun onInputMethodUpdate(ime: InputMethodEntry) {
         space.mainText.text = buildString {
-            append(ime.displayName)
+            append(spaceLabelName(ime))
             ime.subMode.run { label.ifEmpty { name.ifEmpty { null } } }?.let { append(" ($it)") }
         }
+        space.mainText.typeface = spaceLabelTypeface()
         if (capsState != CapsState.None) {
             switchCapsState()
         }
+    }
+
+    // Show "拼音" on the space bar for the Pinyin input method
+    private fun spaceLabelName(ime: InputMethodEntry): String = when {
+        ime.uniqueName == "pinyin" || ime.addon == "pinyin" -> "拼音"
+        else -> ime.displayName
+    }
+
+    private fun spaceLabelTypeface(): Typeface {
+        val family = when (ThemeManager.prefs.spaceLabelFont.getValue()) {
+            SpaceLabelFont.Default -> return Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+            SpaceLabelFont.SansSerif -> "sans-serif"
+            SpaceLabelFont.Light -> "sans-serif-light"
+            SpaceLabelFont.Medium -> "sans-serif-medium"
+            SpaceLabelFont.Black -> "sans-serif-black"
+            SpaceLabelFont.Serif -> "serif"
+            SpaceLabelFont.Monospace -> "monospace"
+            SpaceLabelFont.Cursive -> "cursive"
+        }
+        return Typeface.create(family, Typeface.NORMAL)
     }
 
     private fun transformPopupPreview(c: String): String {
