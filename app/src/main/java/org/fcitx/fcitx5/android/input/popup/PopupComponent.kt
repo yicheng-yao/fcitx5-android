@@ -154,13 +154,16 @@ class PopupComponent :
         showingEntryUi[viewId]?.let {
             dismissPopupEntry(viewId, it)
         }
+        val items = menu.items
+        // all menu items may be disabled in settings; show nothing in that case
+        if (items.isEmpty()) return
         val menuUi = PopupMenuUi(
             context,
             theme,
             rootBounds,
             bounds,
             { dismissPopup(viewId) },
-            menu.items,
+            items,
         )
         showPopupContainer(viewId, menuUi)
     }
