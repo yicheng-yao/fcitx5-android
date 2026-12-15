@@ -26,12 +26,12 @@ private fun textLayout(showNumberRow: Boolean): List<List<KeyDef>> {
     val prefs = AppPrefs.getInstance().keyboard
     val commaBehavior = prefs.commaLongPressBehavior.getValue()
     val periodBehavior = prefs.periodLongPressBehavior.getValue()
-    val periodPopup = when (periodBehavior) {
-        PeriodLongPressBehavior.QuickPunctuation -> arrayOf(
+    val periodPopup: Array<KeyDef.Popup> = when (periodBehavior) {
+        PeriodLongPressBehavior.QuickPunctuation -> arrayOf<KeyDef.Popup>(
             KeyDef.Popup.Preview("."),
             KeyDef.Popup.Keyboard.Preset(".")
         )
-        PeriodLongPressBehavior.None -> arrayOf(KeyDef.Popup.Preview("."))
+        PeriodLongPressBehavior.None -> arrayOf<KeyDef.Popup>(KeyDef.Popup.Preview("."))
     }
     val baseLayout = listOf(
         listOf(
