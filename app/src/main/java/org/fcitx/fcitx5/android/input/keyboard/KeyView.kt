@@ -60,6 +60,7 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
     val radius: Float
     val hMargin: Int
     val vMargin: Int
+    val contentScale: Float
 
     init {
         val prefs = ThemeManager.prefs
@@ -67,14 +68,19 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
         borderStroke = prefs.keyBorderStroke.getValue()
         rippled = prefs.keyRippleEffect.getValue()
         radius = dp(prefs.keyRadius.getValue().toFloat())
+        // With the extra number row, each row is 4/5 as tall as the normal 4-row layout.
+        // Scale vertical key content accordingly so letters and alt symbols don't overlap.
+        contentScale = if (prefs.showKeyboardNumberRow.getValue()) 0.8f else 1f
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val hMarginPref =
             if (landscape) prefs.keyHorizontalMarginLandscape else prefs.keyHorizontalMargin
         val vMarginPref =
             if (landscape) prefs.keyVerticalMarginLandscape else prefs.keyVerticalMargin
         hMargin = if (def.margin) dp(hMarginPref.getValue()) else 0
-        vMargin = if (def.margin) dp(vMarginPref.getValue()) else 0
+        vMargin = if (def.margin) scaledDp(vMarginPref.getValue()) else 0
     }
+
+    fun scaledDp(value: Int): Int = (dp(value) * contentScale).roundToInt()
 
     private val cachedLocation = intArrayOf(0, 0)
     private val cachedBounds = Rect()
@@ -256,7 +262,7 @@ open class TextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.Text) 
         isFocusable = false
         background = null
         text = def.displayText
-        setTextSize(TypedValue.COMPLEX_UNIT_DIP, def.textSize)
+        setTextSize(TypedValue.COMPLEX_UNIT_DIP, def.textSize * contentScale)
         textDirection = View.TEXT_DIRECTION_FIRST_STRONG_LTR
         // keep original typeface, apply textStyle only
         setTypeface(typeface, def.textStyle)
@@ -285,7 +291,7 @@ class AltTextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.AltText)
         isClickable = false
         isFocusable = false
         // TODO hardcoded alt text size
-        setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10.666667f)
+        setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10.666667f * contentScale)
         setTypeface(typeface, Typeface.BOLD)
         text = def.altText
         textDirection = View.TEXT_DIRECTION_FIRST_STRONG_LTR
@@ -320,7 +326,7 @@ class AltTextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.AltText)
             // set
             topToTop = parentId; topMargin = vMargin
             leftToLeft = unset
-            rightToRight = parentId; rightMargin = hMargin + dp(4)
+            rightToRight = parentId; rightMargin = hMargin + scaledDp(4)
         }
     }
 
@@ -340,7 +346,7 @@ class AltTextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.AltText)
             // set
             leftToLeft = parentId
             rightToRight = parentId
-            bottomToBottom = parentId; bottomMargin = vMargin + dp(2)
+            bottomToBottom = parentId; bottomMargin = vMargin + scaledDp(2)
         }
     }
 
@@ -411,12 +417,12 @@ class ImageTextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.ImageT
 
     init {
         appearanceView.apply {
-            add(img, lParams(dp(13), dp(13)))
+            add(img, lParams(scaledDp(13), scaledDp(13)))
         }
         mainText.updateLayoutParams<ConstraintLayout.LayoutParams> {
             centerHorizontally()
             bottomToBottom = parentId
-            bottomMargin = vMargin + dp(4)
+            bottomMargin = vMargin + scaledDp(4)
             topToTop = unset
         }
         img.updateLayoutParams<ConstraintLayout.LayoutParams> {
@@ -430,18 +436,18 @@ class ImageTextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.ImageT
         when (orientation) {
             Configuration.ORIENTATION_LANDSCAPE -> {
                 mainText.updateLayoutParams<ConstraintLayout.LayoutParams> {
-                    bottomMargin = vMargin + dp(2)
+                    bottomMargin = vMargin + scaledDp(2)
                 }
                 img.updateLayoutParams<ConstraintLayout.LayoutParams> {
-                    topMargin = vMargin + dp(4)
+                    topMargin = vMargin + scaledDp(4)
                 }
             }
             else -> {
                 mainText.updateLayoutParams<ConstraintLayout.LayoutParams> {
-                    bottomMargin = vMargin + dp(4)
+                    bottomMargin = vMargin + scaledDp(4)
                 }
                 img.updateLayoutParams<ConstraintLayout.LayoutParams> {
-                    topMargin = vMargin + dp(8)
+                    topMargin = vMargin + scaledDp(8)
                 }
             }
         }
