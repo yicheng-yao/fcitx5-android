@@ -37,6 +37,7 @@ import org.fcitx.fcitx5.android.input.keyboard.KeyboardHeightPercentBase.RealSiz
 import org.fcitx.fcitx5.android.input.keyboard.KeyboardWindow
 import org.fcitx.fcitx5.android.input.picker.emojiPicker
 import org.fcitx.fcitx5.android.input.picker.emoticonPicker
+import org.fcitx.fcitx5.android.input.picker.punctuationPicker
 import org.fcitx.fcitx5.android.input.picker.symbolPicker
 import org.fcitx.fcitx5.android.input.popup.PopupComponent
 import org.fcitx.fcitx5.android.input.preedit.PreeditComponent
@@ -110,6 +111,7 @@ class InputView(
     private val symbolPicker = symbolPicker()
     private val emojiPicker = emojiPicker()
     private val emoticonPicker = emoticonPicker()
+    private val punctuationPicker = punctuationPicker()
 
     private fun setupScope() {
         scope += this@InputView.wrapToUniqueComponent()
@@ -217,6 +219,7 @@ class InputView(
         windowManager.addEssentialWindow(symbolPicker)
         windowManager.addEssentialWindow(emojiPicker)
         windowManager.addEssentialWindow(emoticonPicker)
+        windowManager.addEssentialWindow(punctuationPicker)
         // show KeyboardWindow by default
         windowManager.attachWindow(KeyboardWindow)
 
