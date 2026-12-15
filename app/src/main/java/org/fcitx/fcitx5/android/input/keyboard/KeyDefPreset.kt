@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: LGPL-2.1-or-later
- * SPDX-FileCopyrightText: Copyright 2021-2026 Fcitx5 for Android Contributors
+ * SPDX-FileCopyrightText: Copyright 2021-2023 Fcitx5 for Android Contributors
  */
 package org.fcitx.fcitx5.android.input.keyboard
 
@@ -159,6 +159,7 @@ class QuickPhraseKey : KeyDef(
 class CommaKey(
     percentWidth: Float,
     variant: Variant,
+    behavior: CommaLongPressBehavior = CommaLongPressBehavior.QuickPunctuation,
 ) : KeyDef(
     Appearance.ImageText(
         displayText = ",",
@@ -167,13 +168,20 @@ class CommaKey(
         variant = variant,
         src = R.drawable.ic_baseline_tag_faces_24
     ),
-    setOf(
-        Behavior.Press(KeyAction.FcitxKeyAction(","))
-    ),
-    arrayOf(
-        Popup.Preview(","),
-        Popup.Keyboard.Preset(",")
-    )
+    buildSet {
+        add(Behavior.Press(KeyAction.FcitxKeyAction(",")))
+        if (behavior == CommaLongPressBehavior.EmojiMenu) {
+            add(Behavior.LongPress(KeyAction.PickerSwitchAction(PickerWindow.Key.Emoji)))
+        }
+    },
+    when (behavior) {
+        CommaLongPressBehavior.QuickPunctuation -> arrayOf(
+            Popup.Preview(","),
+            Popup.Keyboard.Preset(",")
+        )
+        CommaLongPressBehavior.EmojiMenu,
+        CommaLongPressBehavior.None -> arrayOf(Popup.Preview(","))
+    }
 )
 
 class LanguageKey : KeyDef(

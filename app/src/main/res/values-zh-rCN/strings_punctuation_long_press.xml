@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="punct_long_press_behavior_comma">长按逗号键</string>
+    <string name="punct_long_press_behavior_period">长按句号键</string>
+    <string name="punct_long_press_quick_panel">快捷标点菜单</string>
+    <string name="punct_long_press_emoji_menu">跳转 Emoji 菜单</string>
+    <string name="punct_long_press_none">无</string>
+</resources>

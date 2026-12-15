@@ -9,12 +9,14 @@ import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.FrameLayout
+import androidx.annotation.Keep
 import androidx.core.content.ContextCompat
 import androidx.transition.Slide
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.core.CapabilityFlags
 import org.fcitx.fcitx5.android.core.InputMethodEntry
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
+import org.fcitx.fcitx5.android.data.prefs.ManagedPreference
 import org.fcitx.fcitx5.android.input.bar.KawaiiBarComponent
 import org.fcitx.fcitx5.android.input.broadcast.InputBroadcastReceiver
 import org.fcitx.fcitx5.android.input.broadcast.ReturnKeyDrawableComponent
@@ -75,6 +77,23 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     private var lastSymbolType: String by AppPrefs.getInstance().internal.lastSymbolLayout
 
     private val currentKeyboard: BaseKeyboard? get() = keyboards[currentKeyboardName]
+
+    private val keyboardPrefs = AppPrefs.getInstance().keyboard
+
+    @Keep
+    private val punctuationLongPressListener = ManagedPreference.OnChangeListener<Any> { _, _ ->
+        ContextCompat.getMainExecutor(service).execute {
+            val isCurrent = currentKeyboardName == TextKeyboard.Name
+            if (isCurrent) detachCurrentLayout()
+            keyboards[TextKeyboard.Name] = TextKeyboard(context, theme)
+            if (isCurrent) attachLayout(TextKeyboard.Name)
+        }
+    }
+
+    init {
+        keyboardPrefs.commaLongPressBehavior.registerOnChangeListener(punctuationLongPressListener)
+        keyboardPrefs.periodLongPressBehavior.registerOnChangeListener(punctuationLongPressListener)
+    }
 
     private val keyActionListener = KeyActionListener { it, source ->
         if (it is KeyAction.LayoutSwitchAction) {

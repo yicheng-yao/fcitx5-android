@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="punct_long_press_behavior_comma">Long press comma key</string>
+    <string name="punct_long_press_behavior_period">Long press period key</string>
+    <string name="punct_long_press_quick_panel">Quick punctuation panel</string>
+    <string name="punct_long_press_emoji_menu">Open Emoji menu</string>
+    <string name="punct_long_press_none">None</string>
+</resources>
