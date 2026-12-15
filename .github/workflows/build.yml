@@ -1,0 +1,90 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: "构建类型（release 需要签名密钥，否则产物为未签名 APK）"
+        type: choice
+        options:
+          - debug
+          - release
+        default: debug
+      abi:
+        description: "目标 ABI"
+        type: choice
+        options:
+          - arm64-v8a
+          - armeabi-v7a
+          - x86_64
+          - all
+        default: arm64-v8a
+  push:
+    branches: [master]
+
+concurrency:
+  group: build-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install NDK and CMake
+        run: sdkmanager --install "cmake;3.31.6" "ndk;28.0.13004108"
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y extra-cmake-modules gettext
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Build
+        env:
+          BUILD_VERSION_NAME: 0.1.3-fork.${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          VARIANT="${{ inputs.variant }}"
+          VARIANT="${VARIANT:-debug}"
+          ABI="${{ inputs.abi }}"
+          ABI="${ABI:-arm64-v8a}"
+          case "$VARIANT" in
+            debug) TASK=assembleDebug ;;
+            release) TASK=assembleRelease ;;
+            *) echo "unknown variant: $VARIANT"; exit 1 ;;
+          esac
+          if [ "$ABI" = "all" ]; then
+            ABI_ARG=""
+          else
+            ABI_ARG="-PbuildABI=$ABI"
+          fi
+          echo "task=:app:$TASK abi=${ABI_ARG:-all}"
+          ./gradlew ":app:$TASK" $ABI_ARG --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: app-${{ inputs.variant || 'debug' }}-${{ inputs.abi || 'arm64-v8a' }}
+          path: app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
