@@ -4,12 +4,12 @@ on:
   workflow_dispatch:
     inputs:
       variant:
-        description: "构建类型（release 会使用仓库 Secrets 中的签名密钥）"
+        description: "构建类型（release 使用仓库 Secrets 中的签名密钥）"
         type: choice
         options:
-          - debug
           - release
-        default: debug
+          - debug
+        default: release
       abi:
         description: "目标 ABI"
         type: choice
@@ -69,7 +69,7 @@ jobs:
         run: |
           set -euo pipefail
           VARIANT="${{ inputs.variant }}"
-          VARIANT="${VARIANT:-debug}"
+          VARIANT="${VARIANT:-release}"
           ABI="${{ inputs.abi }}"
           ABI="${ABI:-arm64-v8a}"
           case "$VARIANT" in
@@ -88,20 +88,36 @@ jobs:
       - name: Inspect APK
         run: |
           set -eu
+          SUMMARY="${GITHUB_STEP_SUMMARY}"
+          {
+            echo "## APK 清单"
+            echo ""
+            echo "| 文件 | 体积 | SHA-256 | 签名证书 SHA-256 |"
+            echo "|---|---|---|---|"
+          } >> "$SUMMARY"
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          echo "apksigner: $APKSIGNER"
           FOUND=0
           for f in $(find app/build/outputs/apk -name '*.apk' -type f); do
             FOUND=1
-            echo "== $f"
-            ls -lh "$f"
-            sha256sum "$f"
-            APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
-            "$APKSIGNER" verify --print-certs "$f" || true
+            SIZE=$(du -h "$f" | cut -f1)
+            SHA=$(sha256sum "$f" | cut -d' ' -f1)
+            if "$APKSIGNER" verify --print-certs "$f" > /tmp/certs.txt 2>&1; then
+              FP=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' /tmp/certs.txt | head -1)
+              echo "| $(basename "$f") | $SIZE | \`$SHA\` | \`$FP\` |" >> "$SUMMARY"
+              echo "$f OK $SHA $FP"
+            else
+              echo "| $(basename "$f") | $SIZE | \`$SHA\` | **验签失败** |" >> "$SUMMARY"
+              cat /tmp/certs.txt
+              echo "::error::APK 未通过签名校验"
+              exit 1
+            fi
           done
           [ "$FOUND" = "1" ] || { echo "no apk produced"; exit 1; }
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
-          name: app-${{ inputs.variant || 'debug' }}-${{ inputs.abi || 'arm64-v8a' }}
+          name: app-${{ inputs.variant || 'release' }}-${{ inputs.abi || 'arm64-v8a' }}
           path: app/build/outputs/apk/**/*.apk
           if-no-files-found: error
