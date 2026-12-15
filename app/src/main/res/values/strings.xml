@@ -321,4 +321,35 @@
     <string name="keyboard_height_percent_base">Keyboard height percent base</string>
     <string name="display_metrics">Display metrics (Resources.getDisplayMetrics)</string>
     <string name="real_size">Real size (Display.getRealSize)</string>
+
+    <!-- Fork additions: space key label font -->
+    <string name="space_label_font">Space key label font</string>
+    <string name="space_label_font_default">Default (keyboard font)</string>
+    <string name="space_label_font_sans_serif">Sans serif (sans-serif)</string>
+    <string name="space_label_font_light">Light (sans-serif-light)</string>
+    <string name="space_label_font_medium">Medium (sans-serif-medium)</string>
+    <string name="space_label_font_black">Black (sans-serif-black)</string>
+    <string name="space_label_font_serif">Serif (serif)</string>
+    <string name="space_label_font_monospace">Monospace (monospace)</string>
+    <string name="space_label_font_cursive">Cursive (cursive)</string>
+    <!-- Fork additions: candidate separator -->
+    <string name="candidate_divider_style">Candidate separator</string>
+    <string name="candidate_divider_style_line">Line</string>
+    <string name="candidate_divider_style_dot">Dot</string>
+    <string name="candidate_divider_style_none">None (spacing only)</string>
+    <string name="candidate_divider_color">Separator color</string>
+    <string name="candidate_divider_color_theme">Theme divider color</string>
+    <string name="candidate_divider_color_text">Candidate text color</string>
+    <string name="candidate_divider_color_accent">Theme accent color</string>
+    <string name="candidate_divider_opacity">Separator opacity</string>
+    <string name="candidate_divider_thickness">Line thickness</string>
+    <string name="candidate_divider_dot_size">Dot size</string>
+    <string name="candidate_divider_inset">Separator end inset</string>
+    <string name="candidate_item_spacing">Candidate side padding</string>
+    <!-- Fork additions: comma long press menu -->
+    <string name="comma_long_press_emoji">Long press comma: Emoji</string>
+    <string name="comma_long_press_quick_phrase">Long press comma: Quick phrase</string>
+    <string name="comma_long_press_unicode">Long press comma: Unicode</string>
+    <string name="comma_long_press_clipboard">Long press comma: Clipboard</string>
+    <string name="comma_long_press_punctuation">Long press comma: Punctuation panel</string>
 </resources>
