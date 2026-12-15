@@ -8,6 +8,7 @@ import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.input.keyboard.ImageLayoutSwitchKey
 import org.fcitx.fcitx5.android.input.keyboard.ImagePickerSwitchKey
 import org.fcitx.fcitx5.android.input.keyboard.NumberKeyboard
+import org.fcitx.fcitx5.android.input.keyboard.TextKeyboard
 import org.fcitx.fcitx5.android.input.keyboard.TextPickerSwitchKey
 
 fun symbolPicker(): PickerWindow = PickerWindow(
@@ -25,6 +26,13 @@ fun emojiPicker(): PickerWindow = PickerWindow(
     popupPreview = false,
     followKeyBorder = false,
     policy = EmojiPickerPolicy()
+)
+
+fun punctuationPicker(): PickerWindow = PickerWindow(
+    key = PickerWindow.Key.Punctuation,
+    data = PickerData.Punctuation,
+    density = PickerPageUi.Density.High,
+    switchKey = ImageLayoutSwitchKey(R.drawable.ic_baseline_keyboard_24, TextKeyboard.Name)
 )
 
 fun emoticonPicker(): PickerWindow = PickerWindow(

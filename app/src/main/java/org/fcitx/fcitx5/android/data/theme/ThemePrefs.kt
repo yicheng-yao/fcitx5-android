@@ -103,6 +103,92 @@ class ThemePrefs(sharedPreferences: SharedPreferences) :
         PunctuationPosition.Bottom
     )
 
+    enum class SpaceLabelFont(override val stringRes: Int) : ManagedPreferenceEnum {
+        Default(R.string.space_label_font_default),
+        SansSerif(R.string.space_label_font_sans_serif),
+        Light(R.string.space_label_font_light),
+        Medium(R.string.space_label_font_medium),
+        Black(R.string.space_label_font_black),
+        Serif(R.string.space_label_font_serif),
+        Monospace(R.string.space_label_font_monospace),
+        Cursive(R.string.space_label_font_cursive);
+    }
+
+    val spaceLabelFont = enumList(
+        R.string.space_label_font,
+        "space_label_font",
+        SpaceLabelFont.Default
+    )
+
+    enum class CandidateDividerStyle(override val stringRes: Int) : ManagedPreferenceEnum {
+        Line(R.string.candidate_divider_style_line),
+        Dot(R.string.candidate_divider_style_dot),
+        None(R.string.candidate_divider_style_none);
+    }
+
+    val candidateDividerStyle = enumList(
+        R.string.candidate_divider_style,
+        "candidate_divider_style",
+        CandidateDividerStyle.Line
+    )
+
+    enum class CandidateDividerColor(override val stringRes: Int) : ManagedPreferenceEnum {
+        ThemeDivider(R.string.candidate_divider_color_theme),
+        CandidateText(R.string.candidate_divider_color_text),
+        Accent(R.string.candidate_divider_color_accent);
+    }
+
+    val candidateDividerColor = enumList(
+        R.string.candidate_divider_color,
+        "candidate_divider_color",
+        CandidateDividerColor.ThemeDivider
+    ) { candidateDividerStyle.getValue() != CandidateDividerStyle.None }
+
+    val candidateDividerOpacity = int(
+        R.string.candidate_divider_opacity,
+        "candidate_divider_opacity",
+        100,
+        0,
+        100,
+        "%"
+    ) { candidateDividerStyle.getValue() != CandidateDividerStyle.None }
+
+    val candidateDividerThickness = int(
+        R.string.candidate_divider_thickness,
+        "candidate_divider_thickness",
+        1,
+        1,
+        6,
+        "dp"
+    ) { candidateDividerStyle.getValue() == CandidateDividerStyle.Line }
+
+    val candidateDividerDotSize = int(
+        R.string.candidate_divider_dot_size,
+        "candidate_divider_dot_size",
+        4,
+        2,
+        12,
+        "dp"
+    ) { candidateDividerStyle.getValue() == CandidateDividerStyle.Dot }
+
+    val candidateDividerInset = int(
+        R.string.candidate_divider_inset,
+        "candidate_divider_inset",
+        8,
+        0,
+        24,
+        "dp"
+    ) { candidateDividerStyle.getValue() != CandidateDividerStyle.None }
+
+    val candidateItemSpacing = int(
+        R.string.candidate_item_spacing,
+        "candidate_item_spacing",
+        10,
+        2,
+        24,
+        "dp"
+    )
+
     enum class NavbarBackground(override val stringRes: Int) : ManagedPreferenceEnum {
         None(R.string.navbar_bkg_none),
         ColorOnly(R.string.navbar_bkg_color_only),
