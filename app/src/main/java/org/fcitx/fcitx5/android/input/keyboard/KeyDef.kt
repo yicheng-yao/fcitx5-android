@@ -124,7 +124,12 @@ open class KeyDef(
             class Explicit(val items: Array<String>) : Keyboard()
         }
 
-        class Menu(val items: Array<Item>) : Popup() {
+        class Menu(private val itemProvider: () -> Array<Item>) : Popup() {
+            constructor(items: Array<Item>) : this({ items })
+
+            val items: Array<Item>
+                get() = itemProvider()
+
             class Item(val label: String, @DrawableRes val icon: Int, val action: KeyAction)
         }
     }

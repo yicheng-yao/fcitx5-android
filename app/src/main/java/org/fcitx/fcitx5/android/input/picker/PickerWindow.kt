@@ -36,7 +36,8 @@ class PickerWindow(
     enum class Key : EssentialWindow.Key {
         Symbol,
         Emoji,
-        Emoticon
+        Emoticon,
+        Punctuation
     }
 
     private val theme by manager.theme()
