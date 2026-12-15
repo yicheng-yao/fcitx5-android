@@ -185,6 +185,25 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             LangSwitchBehavior.Enumerate
         ) { showLangSwitchKey.getValue() }
 
+        val commaLongPressEmoji =
+            switch(R.string.comma_long_press_emoji, "comma_long_press_emoji", true)
+
+        val commaLongPressQuickPhrase =
+            switch(R.string.comma_long_press_quick_phrase, "comma_long_press_quick_phrase", true)
+
+        val commaLongPressUnicode =
+            switch(R.string.comma_long_press_unicode, "comma_long_press_unicode", true)
+
+        val commaLongPressClipboard =
+            switch(R.string.comma_long_press_clipboard, "comma_long_press_clipboard", true)
+
+        val commaLongPressPunctuation =
+            switch(
+                R.string.comma_long_press_punctuation,
+                "comma_long_press_punctuation",
+                true
+            )
+
         val keyboardHeightPercent: ManagedPreference.PInt
         val keyboardHeightPercentLandscape: ManagedPreference.PInt
 

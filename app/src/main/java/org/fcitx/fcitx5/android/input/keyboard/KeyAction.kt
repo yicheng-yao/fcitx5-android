@@ -27,6 +27,8 @@ sealed class KeyAction {
 
     data object UnicodeAction : KeyAction()
 
+    data object ClipboardAction : KeyAction()
+
     data object LangSwitchAction : KeyAction()
 
     data object ShowInputMethodPickerAction : KeyAction()
