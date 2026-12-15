@@ -27,7 +27,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -115,9 +115,32 @@ jobs:
           done
           [ "$FOUND" = "1" ] || { echo "no apk produced"; exit 1; }
 
-      - name: Upload APK
+      - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
           name: app-${{ inputs.variant || 'release' }}-${{ inputs.abi || 'arm64-v8a' }}
           path: app/build/outputs/apk/**/*.apk
           if-no-files-found: error
+
+      - name: Publish to release
+        if: ${{ inputs.variant != 'debug' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: fork-latest
+          VERSION: 0.1.3-fork.${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          for f in $(find app/build/outputs/apk/release -name '*.apk' -type f); do
+            cp "$f" "out/ime-${VERSION}-$(basename "$f")"
+          done
+          ls -lh out
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" \
+              --title "最新构建（自动发布）" \
+              --notes "由 GitHub Actions 自动构建并签名。仅用于测试，不是正式版本。" \
+              --prerelease
+          fi
+          gh release upload "$TAG" out/*.apk --clobber
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "下载页：https://github.com/${{ github.repository }}/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
