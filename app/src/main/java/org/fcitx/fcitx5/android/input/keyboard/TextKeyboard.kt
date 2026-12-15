@@ -22,13 +22,66 @@ import org.fcitx.fcitx5.android.data.theme.ThemePrefs.SpaceLabelFont
 import org.fcitx.fcitx5.android.input.popup.PopupAction
 import splitties.views.imageResource
 
-private fun textLayout(showNumberRow: Boolean): List<List<KeyDef>> = if (showNumberRow) {
+private fun textLayout(showNumberRow: Boolean): List<List<KeyDef>> {
+    val prefs = AppPrefs.getInstance().keyboard
+    val commaBehavior = prefs.commaLongPressBehavior.getValue()
+    val periodBehavior = prefs.periodLongPressBehavior.getValue()
+    val periodPopup = when (periodBehavior) {
+        PeriodLongPressBehavior.QuickPunctuation -> arrayOf(
+            KeyDef.Popup.Preview("."),
+            KeyDef.Popup.Keyboard.Preset(".")
+        )
+        PeriodLongPressBehavior.None -> arrayOf(KeyDef.Popup.Preview("."))
+    }
+    val baseLayout = listOf(
+        listOf(
+            AlphabetKey("Q", "1"),
+            AlphabetKey("W", "2"),
+            AlphabetKey("E", "3"),
+            AlphabetKey("R", "4"),
+            AlphabetKey("T", "5"),
+            AlphabetKey("Y", "6"),
+            AlphabetKey("U", "7"),
+            AlphabetKey("I", "8"),
+            AlphabetKey("O", "9"),
+            AlphabetKey("P", "0")
+        ),
+        listOf(
+            AlphabetKey("A", "@"),
+            AlphabetKey("S", "*"),
+            AlphabetKey("D", "+"),
+            AlphabetKey("F", "-"),
+            AlphabetKey("G", "="),
+            AlphabetKey("H", "/"),
+            AlphabetKey("J", "#"),
+            AlphabetKey("K", "("),
+            AlphabetKey("L", ")")
+        ),
+        listOf(
+            CapsKey(),
+            AlphabetKey("Z", "'"),
+            AlphabetKey("X", ":"),
+            AlphabetKey("C", "\""),
+            AlphabetKey("V", "?"),
+            AlphabetKey("B", "!"),
+            AlphabetKey("N", "~"),
+            AlphabetKey("M", "\\"),
+            BackspaceKey()
+        ),
+        listOf(
+            LayoutSwitchKey("?123", ""),
+            CommaKey(0.1f, KeyDef.Appearance.Variant.Alternative, commaBehavior),
+            LanguageKey(),
+            SpaceKey(),
+            SymbolKey(".", 0.1f, KeyDef.Appearance.Variant.Alternative, periodPopup),
+            ReturnKey()
+        )
+    )
+    if (!showNumberRow) return baseLayout
     val numberRow = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0").map { digit ->
         SymbolKey(digit, popup = arrayOf(KeyDef.Popup.Preview(digit)))
     }
-    listOf(numberRow) + TextKeyboard.Layout
-} else {
-    TextKeyboard.Layout
+    return listOf(numberRow) + baseLayout
 }
 
 @SuppressLint("ViewConstructor")
@@ -41,51 +94,6 @@ class TextKeyboard(
 
     companion object {
         const val Name = "Text"
-
-        val Layout: List<List<KeyDef>> = listOf(
-            listOf(
-                AlphabetKey("Q", "1"),
-                AlphabetKey("W", "2"),
-                AlphabetKey("E", "3"),
-                AlphabetKey("R", "4"),
-                AlphabetKey("T", "5"),
-                AlphabetKey("Y", "6"),
-                AlphabetKey("U", "7"),
-                AlphabetKey("I", "8"),
-                AlphabetKey("O", "9"),
-                AlphabetKey("P", "0")
-            ),
-            listOf(
-                AlphabetKey("A", "@"),
-                AlphabetKey("S", "*"),
-                AlphabetKey("D", "+"),
-                AlphabetKey("F", "-"),
-                AlphabetKey("G", "="),
-                AlphabetKey("H", "/"),
-                AlphabetKey("J", "#"),
-                AlphabetKey("K", "("),
-                AlphabetKey("L", ")")
-            ),
-            listOf(
-                CapsKey(),
-                AlphabetKey("Z", "'"),
-                AlphabetKey("X", ":"),
-                AlphabetKey("C", "\""),
-                AlphabetKey("V", "?"),
-                AlphabetKey("B", "!"),
-                AlphabetKey("N", "~"),
-                AlphabetKey("M", "\\"),
-                BackspaceKey()
-            ),
-            listOf(
-                LayoutSwitchKey("?123", ""),
-                CommaKey(0.1f, KeyDef.Appearance.Variant.Alternative),
-                LanguageKey(),
-                SpaceKey(),
-                SymbolKey(".", 0.1f, KeyDef.Appearance.Variant.Alternative),
-                ReturnKey()
-            )
-        )
     }
 
     val caps: ImageKeyView by lazy { findViewById(R.id.button_caps) }
@@ -102,11 +110,17 @@ class TextKeyboard(
         updateLangSwitchKey(v)
     }
 
-    private val keepLettersUppercase by AppPrefs.getInstance().keyboard.keepLettersUppercase
+    private val keepLettersUppercase = AppPrefs.getInstance().keyboard.keepLettersUppercase
+
+    @Keep
+    private val keepLettersUppercaseListener = ManagedPreference.OnChangeListener<Boolean> { _, _ ->
+        updateAlphabetKeys()
+    }
 
     init {
         updateLangSwitchKey(showLangSwitchKey.getValue())
         showLangSwitchKey.registerOnChangeListener(showLangSwitchKeyListener)
+        keepLettersUppercase.registerOnChangeListener(keepLettersUppercaseListener)
     }
 
     private val textKeys: List<TextKeyView> by lazy {
@@ -268,10 +282,10 @@ class TextKeyboard(
 
     private fun updateAlphabetKeys() {
         textKeys.forEach {
-            if (it.def !is KeyDef.Appearance.AltText) return
+            if (it.def !is KeyDef.Appearance.AltText) return@forEach
             it.mainText.text = it.def.displayText.let { str ->
                 if (str.length != 1 || !str[0].isLetter()) return@forEach
-                if (keepLettersUppercase) str.uppercase() else transformAlphabet(str)
+                if (keepLettersUppercase.getValue()) str.uppercase() else transformAlphabet(str)
             }
         }
     }
