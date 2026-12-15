@@ -120,6 +120,12 @@ class ThemePrefs(sharedPreferences: SharedPreferences) :
         SpaceLabelFont.Default
     )
 
+    val showKeyboardNumberRow = switch(
+        R.string.show_keyboard_number_row,
+        "show_keyboard_number_row",
+        false
+    )
+
     enum class CandidateDividerStyle(override val stringRes: Int) : ManagedPreferenceEnum {
         Line(R.string.candidate_divider_style_line),
         Dot(R.string.candidate_divider_style_dot),

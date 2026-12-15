@@ -22,11 +22,20 @@ import org.fcitx.fcitx5.android.data.theme.ThemePrefs.SpaceLabelFont
 import org.fcitx.fcitx5.android.input.popup.PopupAction
 import splitties.views.imageResource
 
+private fun textLayout(showNumberRow: Boolean): List<List<KeyDef>> = if (showNumberRow) {
+    val numberRow = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0").map { digit ->
+        SymbolKey(digit, popup = arrayOf(KeyDef.Popup.Preview(digit)))
+    }
+    listOf(numberRow) + TextKeyboard.Layout
+} else {
+    TextKeyboard.Layout
+}
+
 @SuppressLint("ViewConstructor")
 class TextKeyboard(
     context: Context,
     theme: Theme
-) : BaseKeyboard(context, theme, Layout) {
+) : BaseKeyboard(context, theme, textLayout(ThemeManager.prefs.showKeyboardNumberRow.getValue())) {
 
     enum class CapsState { None, Once, Lock }
 
