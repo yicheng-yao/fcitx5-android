@@ -276,16 +276,22 @@ open class TextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.Text) 
         isFocusable = false
         background = null
         text = def.displayText
-        setTextSize(TypedValue.COMPLEX_UNIT_DIP, def.textSize * contentScale)
+        setTextSize(
+            TypedValue.COMPLEX_UNIT_DIP,
+            def.textSize * contentScale * KeyTextStyle.sizeScale()
+        )
         textDirection = View.TEXT_DIRECTION_FIRST_STRONG_LTR
-        // keep original typeface, apply textStyle only
-        setTypeface(typeface, def.textStyle)
+        setTypeface(
+            KeyTextStyle.typeface(typeface, KeyTextStyle.weightFor(def.textStyle))
+        )
         setTextColor(
-            when (def.variant) {
-                Variant.Normal -> theme.keyTextColor
-                Variant.AltForeground, Variant.Alternative -> theme.altKeyTextColor
-                Variant.Accent -> theme.accentKeyTextColor
-            }
+            KeyTextStyle.color(
+                when (def.variant) {
+                    Variant.Normal -> theme.keyTextColor
+                    Variant.AltForeground, Variant.Alternative -> theme.altKeyTextColor
+                    Variant.Accent -> theme.accentKeyTextColor
+                }
+            )
         )
     }
 
@@ -306,14 +312,18 @@ class AltTextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.AltText)
         isFocusable = false
         // TODO hardcoded alt text size
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10.666667f * contentScale)
-        setTypeface(typeface, Typeface.BOLD)
+        setTypeface(
+            KeyTextStyle.typeface(typeface, KeyTextStyle.weightFor(Typeface.BOLD))
+        )
         text = def.altText
         textDirection = View.TEXT_DIRECTION_FIRST_STRONG_LTR
         setTextColor(
-            when (def.variant) {
-                Variant.Normal, Variant.AltForeground, Variant.Alternative -> theme.altKeyTextColor
-                Variant.Accent -> theme.accentKeyTextColor
-            }
+            KeyTextStyle.color(
+                when (def.variant) {
+                    Variant.Normal, Variant.AltForeground, Variant.Alternative -> theme.altKeyTextColor
+                    Variant.Accent -> theme.accentKeyTextColor
+                }
+            )
         )
     }
 
