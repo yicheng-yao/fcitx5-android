@@ -8,6 +8,7 @@ package org.fcitx.fcitx5.android.input
 import android.annotation.SuppressLint
 import android.content.res.Configuration
 import android.graphics.Point
+import android.graphics.Rect
 import android.graphics.Region
 import android.os.Build
 import android.view.MotionEvent
@@ -626,10 +627,10 @@ class InputView(
         arrayOf(moveHandle, resizeHandle).forEach { handle ->
             if (handle.visibility == VISIBLE) {
                 handle.getLocationInWindow(loc)
-                region.union(
+                region.union(Rect(
                     loc[0], loc[1],
                     loc[0] + handle.width, loc[1] + handle.height
-                )
+                ))
             }
         }
         return true
