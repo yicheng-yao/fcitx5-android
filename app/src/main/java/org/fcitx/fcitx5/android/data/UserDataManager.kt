@@ -4,6 +4,7 @@
  */
 package org.fcitx.fcitx5.android.data
 
+import android.util.Base64
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -17,6 +18,7 @@ import org.fcitx.fcitx5.android.utils.extract
 import org.fcitx.fcitx5.android.utils.versionCodeCompat
 import org.fcitx.fcitx5.android.utils.withTempDir
 import timber.log.Timber
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
@@ -88,6 +90,29 @@ object UserDataManager {
         } else {
             Timber.w("Cannot import user data: path='${source.path}', exists=$exists, isDir=$isDir")
         }
+    }
+
+    private const val BUNDLED_DEFAULTS_ASSET = "default_user_data.zip.b64"
+    private const val BUNDLED_DEFAULTS_ASSET_PARTS = 8
+
+    /**
+     * Apply the user data bundled in assets as the initial configuration on a fresh install.
+     * Does nothing when preferences already exist, so upgrades never overwrite user changes.
+     */
+    fun applyBundledDefaultsIfFreshInstall(): Boolean {
+        val prefsFile = File(sharedPrefsDir, "${appContext.packageName}_preferences.xml")
+        if (prefsFile.exists()) return false
+        val encoded = buildString {
+            for (i in 0 until BUNDLED_DEFAULTS_ASSET_PARTS) {
+                appContext.assets.open("$BUNDLED_DEFAULTS_ASSET.$i").use {
+                    append(it.readBytes().toString(Charsets.US_ASCII))
+                }
+            }
+        }
+        val zip = Base64.decode(encoded, Base64.DEFAULT)
+        val metadata = import(ByteArrayInputStream(zip)).getOrThrow()
+        Timber.i("Applied bundled default user data (exported at %d)", metadata.exportTime)
+        return true
     }
 
     fun import(src: InputStream): Result<Metadata> = runCatching {
