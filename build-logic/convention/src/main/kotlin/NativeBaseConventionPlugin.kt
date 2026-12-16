@@ -17,6 +17,17 @@ open class NativeBaseConventionPlugin : Plugin<Project> {
         val isBuildingBundle = target.rootProject.gradle.startParameter.taskNames.any {
             it.startsWith("${target.path}:bundle")
         }
+        val cmakeArguments = mutableListOf(
+            "-DANDROID_STL=c++_shared",
+            "-DVERSION_NAME=${Versions.baseVersionName}",
+            "-DPREBUILT_DIR=${prebuiltDir.absolutePath}"
+        )
+        if (System.getenv("USE_CCACHE") == "true") {
+            cmakeArguments += listOf(
+                "-DCMAKE_C_COMPILER_LAUNCHER=ccache",
+                "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache"
+            )
+        }
         target.extensions.configure<CommonExtension> {
             ndkVersion = target.ndkVersion
             defaultConfig.apply {
@@ -24,11 +35,7 @@ open class NativeBaseConventionPlugin : Plugin<Project> {
                 @Suppress("UnstableApiUsage")
                 externalNativeBuild {
                     cmake {
-                        arguments(
-                            "-DANDROID_STL=c++_shared",
-                            "-DVERSION_NAME=${Versions.baseVersionName}",
-                            "-DPREBUILT_DIR=${prebuiltDir.absolutePath}"
-                        )
+                        arguments(*cmakeArguments.toTypedArray())
                     }
                 }
             }

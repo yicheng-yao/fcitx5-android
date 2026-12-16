@@ -55,6 +55,28 @@ option(USE_WEBKIT "" OFF)
 option(ENABLE_CLOUDPINYIN "" OFF)
 # prefer OpenCC_DIR rather than fcitx5-chinese-addons/cmake/FindOpenCC.cmake
 set(CMAKE_FIND_PACKAGE_PREFER_CONFIG ON)
+
+# Keep the raw uppercase English input as the first candidate when Caps Lock is on.
+set(PINYIN_UPPERCASE_PATCH "${CMAKE_CURRENT_SOURCE_DIR}/patches/pinyin-uppercase-first.patch")
+set(PINYIN_UPPERCASE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/fcitx5-chinese-addons")
+find_program(GIT_EXECUTABLE git REQUIRED)
+execute_process(
+    COMMAND "${GIT_EXECUTABLE}" apply --reverse --check "${PINYIN_UPPERCASE_PATCH}"
+    WORKING_DIRECTORY "${PINYIN_UPPERCASE_SOURCE_DIR}"
+    RESULT_VARIABLE PINYIN_PATCH_ALREADY_APPLIED
+    OUTPUT_QUIET ERROR_QUIET
+)
+if (NOT PINYIN_PATCH_ALREADY_APPLIED EQUAL 0)
+    execute_process(
+        COMMAND "${GIT_EXECUTABLE}" apply "${PINYIN_UPPERCASE_PATCH}"
+        WORKING_DIRECTORY "${PINYIN_UPPERCASE_SOURCE_DIR}"
+        RESULT_VARIABLE PINYIN_PATCH_RESULT
+    )
+    if (NOT PINYIN_PATCH_RESULT EQUAL 0)
+        message(FATAL_ERROR "Failed to apply ${PINYIN_UPPERCASE_PATCH}")
+    endif()
+endif()
+
 add_subdirectory(fcitx5-chinese-addons)
 # rename to include executable in apk
 set_target_properties(scel2org5 PROPERTIES OUTPUT_NAME libscel2org5.so)
