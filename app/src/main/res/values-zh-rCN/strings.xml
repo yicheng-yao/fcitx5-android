@@ -352,4 +352,7 @@
     <string name="comma_long_press_unicode">长按逗号键：Unicode</string>
     <string name="comma_long_press_clipboard">长按逗号键：剪贴板</string>
     <string name="comma_long_press_punctuation">长按逗号键：标点面板</string>
+    <!-- Fork additions: 隐藏键盘时保留候选词 -->
+    <string name="keep_candidates_on_hide">隐藏键盘时保留候选词</string>
+    <string name="keep_candidates_on_hide_summary">隐藏键盘后重新打开时保留当前候选词；切换输入框或结束输入时仍会清空</string>
 </resources>

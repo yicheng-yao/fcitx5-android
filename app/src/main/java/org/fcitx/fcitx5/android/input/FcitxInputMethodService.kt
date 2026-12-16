@@ -138,6 +138,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     private val prefs = AppPrefs.getInstance()
     private val inlineSuggestions by prefs.keyboard.inlineSuggestions
+    private val keepCandidatesOnHide by prefs.keyboard.keepCandidatesOnHide
     private val ignoreSystemCursor by prefs.advanced.ignoreSystemCursor
 
     private val recreateInputViewPrefs: Array<ManagedPreference<*>> = arrayOf(
@@ -1070,13 +1071,18 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         Timber.d("onFinishInputView: finishingInput=$finishingInput")
         decorLocationUpdated = false
         inputDeviceMgr.onFinishInputView()
-        currentInputConnection?.apply {
-            finishComposingText()
-            monitorCursorAnchor(false)
-        }
-        resetComposingState()
-        postFcitxJob {
-            focusOutIn()
+        val keepCandidates = keepCandidatesOnHide && !finishingInput
+        if (!keepCandidates) {
+            currentInputConnection?.apply {
+                finishComposingText()
+                monitorCursorAnchor(false)
+            }
+            resetComposingState()
+            postFcitxJob {
+                focusOutIn()
+            }
+        } else {
+            Timber.d("Keeping composing state and candidates after hiding input view")
         }
         hideStatusIcon()
         showingDialog?.dismiss()

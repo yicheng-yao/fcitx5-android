@@ -352,4 +352,7 @@
     <string name="comma_long_press_unicode">Long press comma: Unicode</string>
     <string name="comma_long_press_clipboard">Long press comma: Clipboard</string>
     <string name="comma_long_press_punctuation">Long press comma: Punctuation panel</string>
+    <!-- Fork additions: keep candidates when hiding keyboard -->
+    <string name="keep_candidates_on_hide">Keep candidates when hiding keyboard</string>
+    <string name="keep_candidates_on_hide_summary">Keep the current candidate list when the keyboard is hidden and shown again; it is still cleared when switching input fields or ending input</string>
 </resources>
