@@ -42,6 +42,7 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val floatingKeyboardX = float("floating_keyboard_x", -1f)
         val floatingKeyboardY = float("floating_keyboard_y", -1f)
         val voiceModelId = string("voice_model_id", "")
+        val voiceInputEnabled = bool("voice_input_enabled", true)
     }
 
     inner class Advanced : ManagedPreferenceCategory(R.string.advanced, sharedPreferences) {

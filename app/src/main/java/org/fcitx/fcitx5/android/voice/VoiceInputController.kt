@@ -22,6 +22,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.fcitx.fcitx5.android.R
+import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.input.FcitxInputMethodService
 import org.fcitx.fcitx5.android.utils.toast
 
@@ -57,6 +58,10 @@ class VoiceInputController(
 
     fun start() {
         if (session != null) return
+        if (!AppPrefs.getInstance().internal.voiceInputEnabled.getValue()) {
+            service.toast(R.string.voice_input_disabled)
+            return
+        }
         val model = VoiceModelManager.activeModel(service)
         if (model == null) {
             service.toast(R.string.voice_input_need_model)

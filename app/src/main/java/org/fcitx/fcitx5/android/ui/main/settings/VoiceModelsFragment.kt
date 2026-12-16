@@ -25,6 +25,7 @@ import android.widget.TextView
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.widget.SwitchCompat
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
@@ -33,6 +34,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.fcitx.fcitx5.android.R
+import org.fcitx.fcitx5.android.data.prefs.AppPrefs
+import org.fcitx.fcitx5.android.input.keyboard.SpaceLongPressBehavior
 import org.fcitx.fcitx5.android.utils.toast
 import org.fcitx.fcitx5.android.voice.VoiceModelCatalog
 import org.fcitx.fcitx5.android.voice.VoiceModelManager
@@ -41,6 +44,10 @@ import java.util.Locale
 
 class VoiceModelsFragment : Fragment() {
 
+    private lateinit var enableSwitch: SwitchCompat
+    private lateinit var enableSummary: TextView
+    private lateinit var keyboardMethodSummary: TextView
+    private lateinit var keyboardMethodButton: Button
     private lateinit var importButton: Button
     private lateinit var permissionButton: Button
     private lateinit var statusText: TextView
@@ -76,6 +83,10 @@ class VoiceModelsFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        enableSwitch = view.findViewById(R.id.voice_models_enable_switch)
+        enableSummary = view.findViewById(R.id.voice_models_enable_summary)
+        keyboardMethodSummary = view.findViewById(R.id.voice_models_keyboard_method_summary)
+        keyboardMethodButton = view.findViewById(R.id.voice_models_keyboard_method_button)
         importButton = view.findViewById(R.id.voice_models_import_button)
         permissionButton = view.findViewById(R.id.voice_models_permission_button)
         statusText = view.findViewById(R.id.voice_models_status)
@@ -88,6 +99,13 @@ class VoiceModelsFragment : Fragment() {
         permissionButton.setOnClickListener {
             if (!hasMicPermission()) permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
+        enableSwitch.setOnCheckedChangeListener { _, checked ->
+            val pref = AppPrefs.getInstance().internal.voiceInputEnabled
+            if (pref.getValue() != checked) pref.setValue(checked)
+            refreshVoiceControls()
+        }
+        keyboardMethodButton.setOnClickListener { showKeyboardMethodDialog() }
+        refreshVoiceControls()
         refreshPermissionButton()
         rebuildCards()
     }
@@ -95,6 +113,44 @@ class VoiceModelsFragment : Fragment() {
     override fun onResume() {
         super.onResume()
         if (::permissionButton.isInitialized) refreshPermissionButton()
+        if (::enableSwitch.isInitialized) refreshVoiceControls()
+    }
+
+    private fun refreshVoiceControls() {
+        val ctx = context ?: return
+        val prefs = AppPrefs.getInstance()
+        val enabled = prefs.internal.voiceInputEnabled.getValue()
+        if (enableSwitch.isChecked != enabled) enableSwitch.isChecked = enabled
+        enableSummary.text = ctx.getString(
+            if (enabled) R.string.voice_models_enable_summary_on
+            else R.string.voice_models_enable_summary_off
+        )
+        val behavior = prefs.keyboard.spaceKeyLongPressBehavior.getValue()
+        val keyboardReady = behavior == SpaceLongPressBehavior.VoiceInput
+        keyboardMethodButton.text = ctx.getString(
+            R.string.voice_models_keyboard_method_current,
+            ctx.getString(behavior.stringRes)
+        )
+        keyboardMethodSummary.text = ctx.getString(
+            if (keyboardReady) R.string.voice_models_keyboard_method_summary_on
+            else R.string.voice_models_keyboard_method_summary_off
+        )
+    }
+
+    private fun showKeyboardMethodDialog() {
+        val ctx = context ?: return
+        val pref = AppPrefs.getInstance().keyboard.spaceKeyLongPressBehavior
+        val behaviors = SpaceLongPressBehavior.values()
+        val labels = behaviors.map { getString(it.stringRes) }.toTypedArray()
+        AlertDialog.Builder(ctx)
+            .setTitle(R.string.voice_models_keyboard_method_dialog)
+            .setSingleChoiceItems(labels, behaviors.indexOf(pref.getValue())) { dialog, which ->
+                pref.setValue(behaviors[which])
+                dialog.dismiss()
+                refreshVoiceControls()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun hasMicPermission(): Boolean =
@@ -187,9 +243,36 @@ class VoiceModelsFragment : Fragment() {
                 }
             )
         }
-        VoiceModelCatalog.models.forEach { spec ->
+        addGroupHeader(
+            ctx,
+            R.string.voice_models_group_offline,
+            R.string.voice_models_group_offline_desc
+        )
+        VoiceModelCatalog.models.filter { !it.isStreaming }.forEach { spec ->
             modelList.addView(buildCard(ctx, spec, activeId))
         }
+        addGroupHeader(
+            ctx,
+            R.string.voice_models_group_streaming,
+            R.string.voice_models_group_streaming_desc
+        )
+        VoiceModelCatalog.models.filter { it.isStreaming }.forEach { spec ->
+            modelList.addView(buildCard(ctx, spec, activeId))
+        }
+    }
+
+    private fun addGroupHeader(ctx: Context, titleRes: Int, descRes: Int) {
+        modelList.addView(
+            textView(ctx, getString(titleRes), 16f, bold = true, color = primaryColor(ctx)).apply {
+                setPadding(0, dp(ctx, 4), 0, dp(ctx, 4))
+            }
+        )
+        modelList.addView(
+            textView(ctx, getString(descRes), 13f, color = secondaryColor(ctx)).apply {
+                setLineSpacing(0f, 1.15f)
+                setPadding(0, 0, 0, dp(ctx, 10))
+            }
+        )
     }
 
     private fun buildCard(ctx: Context, spec: VoiceModelSpec, activeId: String?): View {

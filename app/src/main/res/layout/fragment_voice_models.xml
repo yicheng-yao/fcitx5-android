@@ -18,6 +18,45 @@
             android:text="@string/voice_models_intro"
             android:textSize="14sp" />
 
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/voice_models_enable_switch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/voice_models_enable"
+            android:textSize="15sp" />
+
+        <TextView
+            android:id="@+id/voice_models_enable_summary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:lineSpacingMultiplier="1.15"
+            android:textSize="13sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/voice_models_keyboard_method_title"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/voice_models_keyboard_method_summary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:lineSpacingMultiplier="1.15"
+            android:textSize="13sp" />
+
+        <Button
+            android:id="@+id/voice_models_keyboard_method_button"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textAllCaps="false" />
+
         <TextView
             android:id="@+id/voice_models_download_dir"
             android:layout_width="match_parent"

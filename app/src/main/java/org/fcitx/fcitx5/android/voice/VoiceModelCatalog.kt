@@ -40,6 +40,9 @@ data class VoiceModelSpec(
 ) {
     val installedSizeBytes: Long
         get() = files.sumOf { it.sizeBytes }
+
+    val isStreaming: Boolean
+        get() = engine == VoiceEngineKind.StreamingZipformer
 }
 
 object VoiceModelCatalog {
