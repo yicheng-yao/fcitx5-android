@@ -43,6 +43,14 @@ class VoiceInputController(
 ) {
     private enum class Phase { Hidden, Loading, Listening, Recognizing, Result, Error }
 
+    private class SessionState {
+        @Volatile
+        var stopRequested = false
+
+        @Volatile
+        var cancelRequested = false
+    }
+
     private val context: Context = service
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -56,12 +64,9 @@ class VoiceInputController(
     private val secondaryButton = view.findViewById<Button>(R.id.voice_panel_secondary)
 
     private var phase = Phase.Hidden
-    @Volatile
-    private var stopRequested = false
-    @Volatile
-    private var cancelRequested = false
     private var job: Job? = null
     private var currentModel: VoiceModelSpec? = null
+    private var session: SessionState? = null
 
     init {
         setupColors()
@@ -135,31 +140,35 @@ class VoiceInputController(
     }
 
     fun cancel() {
-        cancelRequested = true
-        stopRequested = true
+        session?.let {
+            it.cancelRequested = true
+            it.stopRequested = true
+        }
         job?.cancel()
         job = null
         hidePanel()
     }
 
     fun release() {
-        cancelRequested = true
-        stopRequested = true
+        session?.let {
+            it.cancelRequested = true
+            it.stopRequested = true
+        }
         job?.cancel()
         job = null
+        session = null
         mainHandler.removeCallbacksAndMessages(null)
         scope.cancel()
         view.visibility = View.GONE
     }
 
     private fun showPanel() {
-        cancelRequested = false
-        stopRequested = false
         view.visibility = View.VISIBLE
     }
 
     private fun hidePanel() {
         phase = Phase.Hidden
+        session = null
         view.visibility = View.GONE
     }
 
@@ -228,7 +237,13 @@ class VoiceInputController(
     }
 
     private fun beginListening(model: VoiceModelSpec) {
+        session?.let {
+            it.cancelRequested = true
+            it.stopRequested = true
+        }
         job?.cancel()
+        val state = SessionState()
+        session = state
         showPanel()
         phase = Phase.Loading
         title.setText(R.string.voice_input_title)
@@ -240,7 +255,7 @@ class VoiceInputController(
         primaryButton.setText(R.string.voice_input_done)
         primaryButton.setOnClickListener {
             if (phase == Phase.Loading || phase == Phase.Listening) {
-                stopRequested = true
+                state.stopRequested = true
                 showRecognizing()
             }
         }
@@ -248,18 +263,19 @@ class VoiceInputController(
         secondaryButton.setOnClickListener { cancel() }
 
         job = scope.launch {
+            val thisJob = coroutineContext[Job]
             try {
-                val text = withContext(Dispatchers.IO) { recordAndRecognize(model) }
-                if (cancelRequested) return@launch
+                val text = withContext(Dispatchers.IO) { recordAndRecognize(model, state) }
+                if (state.cancelRequested || job !== thisJob) return@launch
                 if (text.isBlank()) {
                     showNoSpeech()
                 } else {
                     showResult(text)
                 }
             } catch (e: CancellationException) {
-                if (!cancelRequested) showError(e)
+                if (!state.cancelRequested && job === thisJob) showError(e)
             } catch (e: Exception) {
-                if (!cancelRequested) showError(e)
+                if (!state.cancelRequested && job === thisJob) showError(e)
             }
         }
     }
@@ -349,13 +365,13 @@ class VoiceInputController(
         throw IllegalStateException(lastError?.message ?: "AudioRecord initialization failed")
     }
 
-    private fun recordAndRecognize(model: VoiceModelSpec): String {
+    private fun recordAndRecognize(model: VoiceModelSpec, state: SessionState): String {
         var engine: VoiceEngine? = null
         var record: AudioRecord? = null
         try {
             val voiceEngine = VoiceEngineFactory.create(context, model)
             engine = voiceEngine
-            if (cancelRequested || stopRequested) return ""
+            if (state.cancelRequested || state.stopRequested) return ""
 
             val audioRecord = try {
                 createAudioRecord()
@@ -387,7 +403,7 @@ class VoiceInputController(
                 )
             }
             mainHandler.post {
-                if (!cancelRequested && phase == Phase.Loading) {
+                if (!state.cancelRequested && session === state && phase == Phase.Loading) {
                     phase = Phase.Listening
                     status.setText(R.string.voice_input_listening)
                 }
@@ -398,7 +414,7 @@ class VoiceInputController(
             var total = 0
             val pcm = ShortArray(1600)
             var lastPartialAt = 0L
-            while (!stopRequested && !cancelRequested && total < maxSamples) {
+            while (!state.stopRequested && !state.cancelRequested && total < maxSamples) {
                 val n = audioRecord.read(pcm, 0, minOf(pcm.size, maxSamples - total))
                 if (n < 0) break
                 if (n == 0) continue
@@ -411,7 +427,7 @@ class VoiceInputController(
                     if (now - lastPartialAt >= 180L) {
                         lastPartialAt = now
                         mainHandler.post {
-                            if (!cancelRequested &&
+                            if (!state.cancelRequested && session === state &&
                                 (phase == Phase.Listening || phase == Phase.Loading)
                             ) {
                                 resultText.text = partial
@@ -428,7 +444,7 @@ class VoiceInputController(
             }
             runCatching { audioRecord.release() }
             record = null
-            if (cancelRequested) return ""
+            if (state.cancelRequested) return ""
             if (total < VOICE_SAMPLE_RATE / 5) {
                 throw IllegalStateException(context.getString(R.string.voice_input_too_short))
             }

@@ -92,12 +92,6 @@ object VoiceModelManager {
         val ctx = context.applicationContext
         val actualSha = sha256OfUri(ctx, uri)
 
-        // Quick reject of clearly unsupported files before creating staging directories.
-        if (VoiceModelCatalog.models.none { it.archiveSha256.equals(actualSha, ignoreCase = true) }) {
-            // A corrupted download of a supported archive is reported as checksum mismatch.
-            // We can only distinguish it after reading the archive header below.
-        }
-
         val root = rootDir(ctx)
         val staging = File(root, ".import-${System.currentTimeMillis()}")
         if (!root.exists() && !root.mkdirs()) {
