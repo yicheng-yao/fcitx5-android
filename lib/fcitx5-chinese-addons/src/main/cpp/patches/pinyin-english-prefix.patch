@@ -1,0 +1,41 @@
+diff --git a/im/pinyin/pinyin.cpp b/im/pinyin/pinyin.cpp
+index ee2f5a7..af34fed 100644
+--- a/im/pinyin/pinyin.cpp
++++ b/im/pinyin/pinyin.cpp
+@@ -651,6 +651,36 @@ void PinyinEngine::updateUI(InputContext *inputContext) {
+                 auto results = spell()->call<ISpell::hintWithProvider>(
+                     "en", SpellProvider::Custom, pyBeforeCursor, engNess);
+ 
++                // The spell dictionary uses edit distance, which can surface
++                // unrelated English words (for example "yeh" for "deh").
++                // Only keep candidates that start with the typed letters.
++                auto startsWithInput = [&](const std::string &result) {
++                    if (result.size() < pyBeforeCursor.size()) {
++                        return false;
++                    }
++                    for (size_t i = 0; i < pyBeforeCursor.size(); ++i) {
++                        auto lhs = static_cast<unsigned char>(result[i]);
++                        auto rhs =
++                            static_cast<unsigned char>(pyBeforeCursor[i]);
++                        if (lhs >= 'A' && lhs <= 'Z') {
++                            lhs = static_cast<unsigned char>(lhs - 'A' + 'a');
++                        }
++                        if (rhs >= 'A' && rhs <= 'Z') {
++                            rhs = static_cast<unsigned char>(rhs - 'A' + 'a');
++                        }
++                        if (lhs != rhs) {
++                            return false;
++                        }
++                    }
++                    return true;
++                };
++                results.erase(
++                    std::remove_if(results.begin(), results.end(),
++                                   [&](const std::string &result) {
++                                       return !startsWithInput(result);
++                                   }),
++                    results.end());
++
+                 // Our hint doesn't work well with mixed case, so, always put a
+                 // word as is, and keep the raw text at the first position.
+                 if (hasUpper && !pyBeforeCursor.empty()) {

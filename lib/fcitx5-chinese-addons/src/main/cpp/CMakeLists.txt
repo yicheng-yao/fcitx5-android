@@ -56,26 +56,30 @@ option(ENABLE_CLOUDPINYIN "" OFF)
 # prefer OpenCC_DIR rather than fcitx5-chinese-addons/cmake/FindOpenCC.cmake
 set(CMAKE_FIND_PACKAGE_PREFER_CONFIG ON)
 
-# Keep the raw uppercase English input as the first candidate when Caps Lock is on.
-set(PINYIN_UPPERCASE_PATCH "${CMAKE_CURRENT_SOURCE_DIR}/patches/pinyin-uppercase-first.patch")
+# Keep the raw uppercase English input as the first candidate when Caps Lock is on,
+# and drop unrelated English suggestions that don't match the typed letters.
 set(PINYIN_UPPERCASE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/fcitx5-chinese-addons")
 find_program(GIT_EXECUTABLE git REQUIRED)
-execute_process(
-    COMMAND "${GIT_EXECUTABLE}" apply --reverse --check "${PINYIN_UPPERCASE_PATCH}"
-    WORKING_DIRECTORY "${PINYIN_UPPERCASE_SOURCE_DIR}"
-    RESULT_VARIABLE PINYIN_PATCH_ALREADY_APPLIED
-    OUTPUT_QUIET ERROR_QUIET
-)
-if (NOT PINYIN_PATCH_ALREADY_APPLIED EQUAL 0)
+foreach(PINYIN_PATCH IN ITEMS
+        "${CMAKE_CURRENT_SOURCE_DIR}/patches/pinyin-uppercase-first.patch"
+        "${CMAKE_CURRENT_SOURCE_DIR}/patches/pinyin-english-prefix.patch")
     execute_process(
-        COMMAND "${GIT_EXECUTABLE}" apply "${PINYIN_UPPERCASE_PATCH}"
+        COMMAND "${GIT_EXECUTABLE}" apply --reverse --check "${PINYIN_PATCH}"
         WORKING_DIRECTORY "${PINYIN_UPPERCASE_SOURCE_DIR}"
-        RESULT_VARIABLE PINYIN_PATCH_RESULT
+        RESULT_VARIABLE PINYIN_PATCH_ALREADY_APPLIED
+        OUTPUT_QUIET ERROR_QUIET
     )
-    if (NOT PINYIN_PATCH_RESULT EQUAL 0)
-        message(FATAL_ERROR "Failed to apply ${PINYIN_UPPERCASE_PATCH}")
+    if (NOT PINYIN_PATCH_ALREADY_APPLIED EQUAL 0)
+        execute_process(
+            COMMAND "${GIT_EXECUTABLE}" apply "${PINYIN_PATCH}"
+            WORKING_DIRECTORY "${PINYIN_UPPERCASE_SOURCE_DIR}"
+            RESULT_VARIABLE PINYIN_PATCH_RESULT
+        )
+        if (NOT PINYIN_PATCH_RESULT EQUAL 0)
+            message(FATAL_ERROR "Failed to apply ${PINYIN_PATCH}")
+        endif()
     endif()
-endif()
+endforeach()
 
 add_subdirectory(fcitx5-chinese-addons)
 # rename to include executable in apk
