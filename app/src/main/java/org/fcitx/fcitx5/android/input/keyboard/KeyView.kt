@@ -191,7 +191,21 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
 
     fun updateBounds() {
         val (x, y) = cachedLocation.also { appearanceView.getLocationInWindow(it) }
-        cachedBounds.set(x, y, x + appearanceView.width, y + appearanceView.height)
+        // getLocationInWindow() applies scale/translation to the origin, but width and height
+        // stay in local coordinates. Account for ancestor scaling (e.g. floating keyboard).
+        var sx = 1f
+        var sy = 1f
+        var v: View? = appearanceView
+        while (v != null) {
+            sx *= v.scaleX
+            sy *= v.scaleY
+            v = v.parent as? View
+        }
+        cachedBounds.set(
+            x, y,
+            x + (appearanceView.width * sx).roundToInt(),
+            y + (appearanceView.height * sy).roundToInt()
+        )
         boundsValid = true
     }
 
