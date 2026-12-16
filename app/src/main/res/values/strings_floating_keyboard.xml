@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="floating_keyboard">Floating keyboard</string>
+    <string name="floating_keyboard_summary">Drag the handle above the keyboard to move it, or drag the top-right handle to resize it.</string>
+    <string name="floating_keyboard_move_handle">Move keyboard</string>
+    <string name="floating_keyboard_resize_handle">Resize keyboard</string>
+</resources>
