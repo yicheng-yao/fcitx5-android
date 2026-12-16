@@ -40,6 +40,13 @@ class MainFragment : PaddingPreferenceFragment() {
 
     private inner class AboutMenuProvider : MenuProvider {
         override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
+            menu.item(
+                R.string.search_settings,
+                icon = R.drawable.ic_baseline_search_24,
+                showAsAction = true
+            ) {
+                navigateWithAnim(SettingsRoute.Search)
+            }
             menu.item(R.string.faq) {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Const.faqUrl)))
             }

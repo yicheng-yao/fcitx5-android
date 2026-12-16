@@ -20,6 +20,7 @@ import com.google.android.material.tabs.TabLayoutMediator
 import kotlinx.coroutines.launch
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
+import org.fcitx.fcitx5.android.ui.main.settings.SettingsSearchState
 import splitties.dimensions.dp
 import splitties.resources.styledColor
 import splitties.views.backgroundColor
@@ -84,6 +85,10 @@ class ThemeFragment : Fragment() {
                 }
             )
         }.attach()
+
+        if (SettingsSearchState.pending?.openThemeConfigure == true) {
+            viewPager.setCurrentItem(1, false)
+        }
 
         val previewWrapper = constraintLayout {
             add(preview, lParams(wrapContent, wrapContent) {

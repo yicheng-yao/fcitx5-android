@@ -18,6 +18,8 @@ class ManagedThemePreferenceUi(
     val summary: Int? = null,
     enableUiOn: (() -> Boolean)? = null
 ) : ManagedPreferenceUi<ThemeSelectPreference>(key, enableUiOn) {
+    override val titleRes: Int get() = title
+
     override fun createUi(context: Context) = ThemeSelectPreference(context, defaultValue).apply {
         key = this@ManagedThemePreferenceUi.key
         isIconSpaceReserved = false
