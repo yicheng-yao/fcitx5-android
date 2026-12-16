@@ -90,7 +90,9 @@ class VoiceRecognitionIndicatorView(
         val firstDotX = ((width - totalWidth) / 2f).coerceAtLeast(maxRadius) + maxRadius
 
         for (i in 0..2) {
-            val wave = 0.5f + 0.5f * sin(2f * PI.toFloat() * (phase + i * 0.16f))
+            val wave = 0.5f + 0.5f * sin(
+                2.0 * PI * (phase + i * 0.16f).toDouble()
+            ).toFloat()
             val radius = dotRadius * (0.65f + 0.55f * wave)
             dotPaint.alpha = (130 + 125 * wave).toInt().coerceIn(0, 255)
             canvas.drawCircle(firstDotX + i * dotGap, cy, radius, dotPaint)
