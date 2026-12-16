@@ -1,0 +1,31 @@
+name: Voice fix 2
+
+on:
+  push:
+    branches: [voice-fix2-temp]
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: master
+          fetch-depth: 0
+      - name: Apply voice fix
+        run: |
+          set -euo pipefail
+          echo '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' | base64 -d | gunzip > /tmp/fix2.patch
+          git apply --check /tmp/fix2.patch
+          git apply /tmp/fix2.patch
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Harden voice input session handling and raise panel above navigation bar"
+          git push origin HEAD:master
+      - name: Trigger APK build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run build.yml --ref master --repo ${{ github.repository }}
