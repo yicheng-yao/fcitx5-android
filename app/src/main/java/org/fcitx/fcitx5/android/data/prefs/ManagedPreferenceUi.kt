@@ -13,6 +13,7 @@ import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.ui.main.modified.MySwitchPreference
 import org.fcitx.fcitx5.android.ui.main.settings.DialogSeekBarPreference
 import org.fcitx.fcitx5.android.ui.main.settings.EditTextIntPreference
+import org.fcitx.fcitx5.android.ui.main.settings.KeyTextColorPreference
 import org.fcitx.fcitx5.android.ui.main.settings.TwinSeekBarPreference
 import org.fcitx.fcitx5.android.utils.InputMethodUtil
 import org.fcitx.fcitx5.android.utils.includes
@@ -152,6 +153,24 @@ abstract class ManagedPreferenceUi<T : Preference>(
             max = this@SeekBarInt.max
             unit = this@SeekBarInt.unit
             step = this@SeekBarInt.step
+        }
+    }
+
+    class KeyTextColor(
+        @StringRes
+        val title: Int,
+        key: String,
+        val defaultValue: Int,
+        enableUiOn: (() -> Boolean)? = null
+    ) : ManagedPreferenceUi<KeyTextColorPreference>(key, enableUiOn) {
+        override fun createUi(context: Context) = KeyTextColorPreference(context).apply {
+            key = this@KeyTextColor.key
+            isIconSpaceReserved = false
+            isSingleLineTitle = false
+            summaryProvider = KeyTextColorPreference.SimpleSummaryProvider
+            setDefaultValue(this@KeyTextColor.defaultValue)
+            setTitle(this@KeyTextColor.title)
+            setDialogTitle(this@KeyTextColor.title)
         }
     }
 

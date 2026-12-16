@@ -14,6 +14,7 @@ import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreference
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceCategory
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceEnum
+import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceUi
 
 class ThemePrefs(sharedPreferences: SharedPreferences) :
     ManagedPreferenceCategory(R.string.theme, sharedPreferences) {
@@ -118,6 +119,36 @@ class ThemePrefs(sharedPreferences: SharedPreferences) :
         R.string.space_label_font,
         "space_label_font",
         SpaceLabelFont.Default
+    )
+
+    val keyTextWeight = int(
+        R.string.key_text_weight,
+        "key_text_weight",
+        100,
+        50,
+        150,
+        "%"
+    )
+
+    val keyTextColor = ManagedPreference.PInt(sharedPreferences, "key_text_color", -1).apply {
+        register()
+    }
+
+    init {
+        ManagedPreferenceUi.KeyTextColor(
+            R.string.key_text_color,
+            "key_text_color",
+            -1
+        ).registerUi()
+    }
+
+    val keyTextSizeScale = int(
+        R.string.key_text_size,
+        "key_text_size_scale",
+        100,
+        60,
+        150,
+        "%"
     )
 
     val showKeyboardNumberRow = switch(
