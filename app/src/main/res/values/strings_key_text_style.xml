@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="key_text_weight">Key text weight</string>
+    <string name="key_text_size">Key text size</string>
+    <string name="key_text_color">Key text color</string>
+    <string name="key_text_color_follow_theme">Follow theme</string>
+    <string name="key_text_color_default">Reset to default</string>
+    <string name="key_text_color_red">Red</string>
+    <string name="key_text_color_green">Green</string>
+    <string name="key_text_color_blue">Blue</string>
+    <string name="key_text_color_preview">Key text preview Aa 123</string>
+</resources>

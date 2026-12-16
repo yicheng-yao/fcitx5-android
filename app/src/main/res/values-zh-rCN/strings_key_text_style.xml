@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="key_text_weight">按键字重</string>
+    <string name="key_text_size">按键文字大小</string>
+    <string name="key_text_color">按键文字颜色</string>
+    <string name="key_text_color_follow_theme">跟随主题</string>
+    <string name="key_text_color_default">恢复默认</string>
+    <string name="key_text_color_red">红</string>
+    <string name="key_text_color_green">绿</string>
+    <string name="key_text_color_blue">蓝</string>
+    <string name="key_text_color_preview">按键文字预览 Aa 123</string>
+</resources>
