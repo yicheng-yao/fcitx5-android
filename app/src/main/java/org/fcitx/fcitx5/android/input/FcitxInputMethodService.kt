@@ -65,6 +65,7 @@ import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
 import org.fcitx.fcitx5.android.input.cursor.CursorRange
 import org.fcitx.fcitx5.android.input.cursor.CursorTracker
+import org.fcitx.fcitx5.android.input.keyboard.DefaultInputMethodOnShow
 import org.fcitx.fcitx5.android.utils.InputMethodUtil
 import org.fcitx.fcitx5.android.utils.alpha
 import org.fcitx.fcitx5.android.utils.forceShowSelf
@@ -625,6 +626,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     override fun onWindowHidden() {
         super.onWindowHidden()
+        defaultInputMethodHandledForCurrentWindow = false
         VoiceModelPreloader.onKeyboardHidden()
     }
 
@@ -757,6 +759,8 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     private var firstBindInput = true
 
+    private var defaultInputMethodHandledForCurrentWindow = false
+
     override fun onBindInput() {
         val uid = currentInputBinding.uid
         val pkgName = pkgNameCache.forUid(uid)
@@ -843,10 +847,24 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         Timber.d("onStartInputView: restarting=$restarting")
         inputView?.cancelVoiceInput()
+        val virtualKeyboard = inputDeviceMgr.evaluateOnStartInputView(info, this)
+        val targetInputMethod = if (virtualKeyboard && !defaultInputMethodHandledForCurrentWindow) {
+            when (prefs.keyboard.defaultInputMethodOnShow.getValue()) {
+                DefaultInputMethodOnShow.KeepLast -> null
+                DefaultInputMethodOnShow.Pinyin -> "pinyin"
+                DefaultInputMethodOnShow.English -> "keyboard-us"
+            }
+        } else null
+        if (virtualKeyboard) {
+            defaultInputMethodHandledForCurrentWindow = true
+        }
         postFcitxJob {
             focus(true)
+            if (targetInputMethod != null && enabledIme().any { it.uniqueName == targetInputMethod }) {
+                activateIme(targetInputMethod)
+            }
         }
-        if (inputDeviceMgr.evaluateOnStartInputView(info, this)) {
+        if (virtualKeyboard) {
             // because onStartInputView will always be called after onStartInput,
             // editorInfo and capFlags should be up-to-date
             inputView?.startInput(info, capabilityFlags, restarting)
@@ -1143,6 +1161,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     override fun onFinishInputView(finishingInput: Boolean) {
         Timber.d("onFinishInputView: finishingInput=$finishingInput")
         inputView?.cancelVoiceInput()
+        defaultInputMethodHandledForCurrentWindow = false
         VoiceModelPreloader.onKeyboardHidden()
         decorLocationUpdated = false
         inputDeviceMgr.onFinishInputView()
@@ -1165,6 +1184,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     override fun onFinishInput() {
         Timber.d("onFinishInput")
+        defaultInputMethodHandledForCurrentWindow = false
         VoiceModelPreloader.onKeyboardHidden()
         postFcitxJob {
             focus(false)
@@ -1176,6 +1196,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         cachedKeyEvents.evictAll()
         cachedKeyEventIndex = 0
         cursorUpdateIndex = 0
+        defaultInputMethodHandledForCurrentWindow = false
         // currentInputBinding can be null on some devices under some special Multi-screen mode
         val uid = currentInputBinding?.uid ?: return
         Timber.d("onUnbindInput: uid=$uid")

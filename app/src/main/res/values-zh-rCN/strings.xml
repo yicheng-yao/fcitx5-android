@@ -256,6 +256,10 @@
     <string name="table_dict_replace_message">码表词典 \"%1$s\" 已存在。您可以导入新词典并替换它。</string>
     <string name="lang_switch_key_behavior">语言切换键行为</string>
     <string name="lang_switch_behavior_next_ime_app">切换至下一个输入法应用</string>
+    <string name="default_input_method_on_show">键盘弹出时的默认输入法</string>
+    <string name="default_input_method_keep_last">保持上次</string>
+    <string name="default_input_method_pinyin">拼音</string>
+    <string name="default_input_method_english">英文</string>
     <string name="cannot_be_empty">不能为空</string>
     <string name="_cannot_be_empty">%1$s不能为空</string>
     <string name="action_forget_candidate_word">忘记词汇</string>

@@ -17,6 +17,7 @@ import org.fcitx.fcitx5.android.input.candidates.floating.FloatingCandidatesMode
 import org.fcitx.fcitx5.android.input.candidates.floating.FloatingCandidatesOrientation
 import org.fcitx.fcitx5.android.input.candidates.horizontal.HorizontalCandidateMode
 import org.fcitx.fcitx5.android.input.keyboard.CommaLongPressBehavior
+import org.fcitx.fcitx5.android.input.keyboard.DefaultInputMethodOnShow
 import org.fcitx.fcitx5.android.input.keyboard.KeyboardHeightPercentBase
 import org.fcitx.fcitx5.android.input.keyboard.LangSwitchBehavior
 import org.fcitx.fcitx5.android.input.keyboard.PeriodLongPressBehavior
@@ -209,6 +210,11 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             "lang_switch_key_behavior",
             LangSwitchBehavior.Enumerate
         ) { showLangSwitchKey.getValue() }
+        val defaultInputMethodOnShow = enumList(
+            R.string.default_input_method_on_show,
+            "default_input_method_on_show",
+            DefaultInputMethodOnShow.KeepLast
+        )
 
         val returnLongPressEmojiMenu = switch(
             R.string.return_long_press_emoji_menu,
