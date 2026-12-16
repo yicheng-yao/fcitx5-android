@@ -50,6 +50,7 @@ import org.fcitx.fcitx5.android.input.preedit.PreeditComponent
 import org.fcitx.fcitx5.android.input.wm.InputWindowManager
 import org.fcitx.fcitx5.android.utils.unset
 import org.fcitx.fcitx5.android.utils.windowManager
+import org.fcitx.fcitx5.android.voice.VoiceInputController
 import org.mechdancer.dependency.DynamicScope
 import org.mechdancer.dependency.manager.wrapToUniqueComponent
 import org.mechdancer.dependency.plusAssign
@@ -258,6 +259,8 @@ class InputView(
         addView(resizeHandle, FrameLayout.LayoutParams(floatingResizeHandleWidth, floatingHandleHeight))
     }
 
+    private val voiceInput = VoiceInputController(service, theme)
+
     private val moveHandleTouchListener = OnTouchListener { _, event ->
         if (!floatingMode) return@OnTouchListener false
         when (event.actionMasked) {
@@ -430,6 +433,10 @@ class InputView(
         })
         add(floatingOverlay, lParams(matchParent, matchParent) {
             centerVertically()
+            centerHorizontally()
+        })
+        add(voiceInput.view, lParams(matchParent, matchParent) {
+            bottomOfParent()
             centerHorizontally()
         })
 
@@ -692,6 +699,14 @@ class InputView(
         }
     }
 
+    fun startVoiceInput() {
+        voiceInput.start()
+    }
+
+    fun cancelVoiceInput() {
+        voiceInput.cancel()
+    }
+
     fun updateSelection(start: Int, end: Int) {
         broadcaster.onSelectionUpdate(start, end)
     }
@@ -704,6 +719,7 @@ class InputView(
     override fun onDetachedFromWindow() {
         advancedPrefs.unregisterOnChangeListener(onKeyboardSizeChangeListener)
         keyboardPrefs.unregisterOnChangeListener(onKeyboardSizeChangeListener)
+        voiceInput.release()
         // clear DynamicScope, implies that InputView should not be attached again after detached.
         scope.clear()
         super.onDetachedFromWindow()

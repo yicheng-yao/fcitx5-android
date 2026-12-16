@@ -64,6 +64,13 @@ object SettingsSearchIndex {
 
         addScreen(R.string.theme, SettingsRoute.Theme)
         addScreen(R.string.virtual_keyboard, SettingsRoute.VirtualKeyboard)
+        addScreen(R.string.voice_models, SettingsRoute.VoiceModels)
+        entries += SettingsSearchEntry(
+            title = context.getString(R.string.voice_long_press_search_title),
+            category = context.getString(R.string.virtual_keyboard),
+            route = SettingsRoute.VirtualKeyboard,
+            preferenceKey = "space_long_press_behavior"
+        )
         addScreen(R.string.candidates_window, SettingsRoute.CandidatesWindow)
         addScreen(R.string.clipboard, SettingsRoute.Clipboard)
         addScreen(R.string.emoji_and_symbols, SettingsRoute.Symbol)

@@ -187,6 +187,11 @@ class CommonKeyActionListener :
                             toggleIme()
                         }
                         SpaceLongPressBehavior.ShowPicker -> showInputMethodPicker()
+                        SpaceLongPressBehavior.VoiceInput -> {
+                            ContextCompat.getMainExecutor(service).execute {
+                                service.startVoiceInput()
+                            }
+                        }
                     }
                 }
                 else -> {}

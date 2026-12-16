@@ -9,6 +9,42 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+
+// sherpa-onnx provides the offline speech recognition runtime (Apache-2.0).
+// The binary AAR is fetched lazily from the official GitHub release so it does not need to be
+// stored in the repository.
+run {
+    val sherpaVersion = "2.0.4"
+    val sherpaAar = layout.projectDirectory.file("libs/sherpa-onnx-$sherpaVersion.aar").asFile
+    if (!sherpaAar.exists() || sherpaAar.length() == 0L) {
+        logger.lifecycle("Downloading sherpa-onnx $sherpaVersion Android AAR...")
+        sherpaAar.parentFile.mkdirs()
+        val part = java.io.File(sherpaAar.parentFile, "${sherpaAar.name}.part")
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        val connection = java.net.URI(
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/v$sherpaVersion/sherpa-onnx-$sherpaVersion.aar"
+        ).toURL().openConnection()
+        connection.connectTimeout = 30_000
+        connection.readTimeout = 180_000
+        connection.getInputStream().use { input ->
+            part.outputStream().use { output ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    output.write(buffer, 0, n)
+                    digest.update(buffer, 0, n)
+                }
+            }
+        }
+        val sha256 = digest.digest().joinToString("") { "%02x".format(it) }
+        check(sha256 == "1a0408dd0b315e20c2f7a340476c56e5581e923f44e0dc38e9f7750640905efc") {
+            "Unexpected sherpa-onnx AAR SHA-256: $sha256"
+        }
+        check(part.renameTo(sherpaAar)) { "Failed to move downloaded sherpa-onnx AAR" }
+    }
+}
+
 android {
     namespace = "org.fcitx.fcitx5.android"
 
@@ -136,6 +172,8 @@ dependencies {
     implementation(libs.splitties.views.dsl.recyclerview)
     implementation(libs.splitties.views.recyclerview)
     implementation(libs.aboutlibraries.core)
+    implementation(libs.commons.compress)
+    implementation(files("libs/sherpa-onnx-2.0.4.aar"))
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.rules)

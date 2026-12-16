@@ -75,6 +75,9 @@ sealed class SettingsRoute : Parcelable {
     data object VirtualKeyboard : SettingsRoute()
 
     @Serializable
+    data object VoiceModels : SettingsRoute()
+
+    @Serializable
     data object CandidatesWindow : SettingsRoute()
 
     @Serializable
@@ -215,6 +218,9 @@ sealed class SettingsRoute : Parcelable {
             }
             fragment<KeyboardSettingsFragment, VirtualKeyboard> {
                 label = ctx.getString(R.string.virtual_keyboard)
+            }
+            fragment<VoiceModelsFragment, VoiceModels> {
+                label = ctx.getString(R.string.voice_models)
             }
             fragment<CandidatesSettingsFragment, CandidatesWindow> {
                 label = ctx.getString(R.string.candidates_window)
