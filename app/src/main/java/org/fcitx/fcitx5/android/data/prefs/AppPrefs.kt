@@ -38,6 +38,9 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val pid = int("pid", 0)
         val editorInfoInspector = bool("editor_info_inspector", false)
         val needNotifications = bool("need_notifications", true)
+        val floatingKeyboardScale = float("floating_keyboard_scale", 0.82f)
+        val floatingKeyboardX = float("floating_keyboard_x", -1f)
+        val floatingKeyboardY = float("floating_keyboard_y", -1f)
     }
 
     inner class Advanced : ManagedPreferenceCategory(R.string.advanced, sharedPreferences) {
@@ -262,6 +265,13 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             keyboardBottomPadding = primary
             keyboardBottomPaddingLandscape = secondary
         }
+
+        val floatingKeyboard = switch(
+            R.string.floating_keyboard,
+            "floating_keyboard",
+            false,
+            R.string.floating_keyboard_summary
+        )
 
         val horizontalCandidateStyle = enumList(
             R.string.horizontal_candidate_style,
