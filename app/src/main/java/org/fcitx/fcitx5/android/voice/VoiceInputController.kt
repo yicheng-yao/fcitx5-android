@@ -412,7 +412,7 @@ class VoiceInputController(
             val maxSamples = VOICE_SAMPLE_RATE * MAX_RECORD_SECONDS
             val all = FloatArray(maxSamples)
             var total = 0
-            val pcm = ShortArray(1600)
+            val pcm = ShortArray(800)
             var lastPartialAt = 0L
             while (!state.stopRequested && !state.cancelRequested && total < maxSamples) {
                 val n = audioRecord.read(pcm, 0, minOf(pcm.size, maxSamples - total))
@@ -424,7 +424,7 @@ class VoiceInputController(
                 val partial = voiceEngine.acceptChunk(chunk)
                 if (!partial.isNullOrEmpty()) {
                     val now = SystemClock.uptimeMillis()
-                    if (now - lastPartialAt >= 180L) {
+                    if (now - lastPartialAt >= 120L) {
                         lastPartialAt = now
                         mainHandler.post {
                             if (!state.cancelRequested && session === state &&

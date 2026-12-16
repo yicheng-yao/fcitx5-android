@@ -10,6 +10,7 @@ import com.k2fsa.sherpa.onnx.FeatureConfig
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineParaformerModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
+import com.k2fsa.sherpa.onnx.OfflineSenseVoiceModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
 import com.k2fsa.sherpa.onnx.OnlineModelConfig
@@ -105,6 +106,7 @@ object VoiceEngineFactory {
         val tokens = File(dir, "tokens.txt").absolutePath
         require(File(tokens).isFile) { "Missing tokens.txt" }
         val featConfig = FeatureConfig(sampleRate = VOICE_SAMPLE_RATE, featureDim = 80)
+        val numThreads = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
 
         return when (spec.engine) {
             VoiceEngineKind.Paraformer -> {
@@ -115,7 +117,7 @@ object VoiceEngineFactory {
                     modelConfig = OfflineModelConfig(
                         paraformer = OfflineParaformerModelConfig(model = model),
                         tokens = tokens,
-                        numThreads = 2,
+                        numThreads = numThreads,
                         debug = false,
                         provider = "cpu",
                         modelType = "paraformer"
@@ -141,10 +143,31 @@ object VoiceEngineFactory {
                             joiner = joiner
                         ),
                         tokens = tokens,
-                        numThreads = 2,
+                        numThreads = numThreads,
                         debug = false,
                         provider = "cpu",
                         modelType = "transducer"
+                    ),
+                    decodingMethod = "greedy_search"
+                )
+                OfflineVoiceEngine(OfflineRecognizer(config = config))
+            }
+
+            VoiceEngineKind.SenseVoice -> {
+                val model = File(dir, spec.modelFile ?: "model.int8.onnx").absolutePath
+                require(File(model).isFile) { "Missing SenseVoice model" }
+                val config = OfflineRecognizerConfig(
+                    featConfig = featConfig,
+                    modelConfig = OfflineModelConfig(
+                        senseVoice = OfflineSenseVoiceModelConfig(
+                            model = model,
+                            language = "auto",
+                            useInverseTextNormalization = true
+                        ),
+                        tokens = tokens,
+                        numThreads = numThreads,
+                        debug = false,
+                        provider = "cpu"
                     ),
                     decodingMethod = "greedy_search"
                 )
@@ -167,10 +190,10 @@ object VoiceEngineFactory {
                             joiner = joiner
                         ),
                         tokens = tokens,
-                        numThreads = 2,
+                        numThreads = numThreads,
                         debug = false,
                         provider = "cpu",
-                        modelType = "zipformer"
+                        modelType = spec.modelType ?: "zipformer"
                     ),
                     enableEndpoint = false,
                     decodingMethod = "greedy_search"

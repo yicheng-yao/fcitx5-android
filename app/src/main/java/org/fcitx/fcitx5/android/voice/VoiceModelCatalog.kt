@@ -10,7 +10,8 @@ import org.fcitx.fcitx5.android.R
 enum class VoiceEngineKind {
     Paraformer,
     OfflineTransducer,
-    StreamingZipformer
+    StreamingZipformer,
+    SenseVoice
 }
 
 data class VoiceModelFile(
@@ -34,7 +35,8 @@ data class VoiceModelSpec(
     val modelFile: String? = null,
     val encoderFile: String? = null,
     val decoderFile: String? = null,
-    val joinerFile: String? = null
+    val joinerFile: String? = null,
+    val modelType: String? = null
 ) {
     val installedSizeBytes: Long
         get() = files.sumOf { it.sizeBytes }
@@ -45,6 +47,47 @@ object VoiceModelCatalog {
         "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models"
 
     val models: List<VoiceModelSpec> = listOf(
+        VoiceModelSpec(
+            id = "sense-voice-zh-en-ja-ko-yue-int8-2025-09-09",
+            folderName = "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09",
+            nameRes = R.string.voice_model_sense_voice_name,
+            descriptionRes = R.string.voice_model_sense_voice_desc,
+            accuracyRes = R.string.voice_model_sense_voice_accuracy,
+            accuracyDetailRes = R.string.voice_model_sense_voice_accuracy_detail,
+            downloadUrl = "$RELEASE_BASE/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09.tar.bz2",
+            archiveFileName = "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09.tar.bz2",
+            archiveSizeBytes = 165_783_878L,
+            archiveSha256 = "7305f7905bfcf77fa0b39388a313f3da35c68d971661a65475b56fb2162c8e63",
+            files = listOf(
+                VoiceModelFile("model.int8.onnx", 237_115_547L),
+                VoiceModelFile("tokens.txt", 315_894L)
+            ),
+            engine = VoiceEngineKind.SenseVoice,
+            modelFile = "model.int8.onnx"
+        ),
+        VoiceModelSpec(
+            id = "x-asr-160ms-streaming-zipformer-zh-en-int8-2026-06-05",
+            folderName = "sherpa-onnx-x-asr-160ms-streaming-zipformer-transducer-zh-en-int8-2026-06-05",
+            nameRes = R.string.voice_model_x_asr_160ms_name,
+            descriptionRes = R.string.voice_model_x_asr_160ms_desc,
+            accuracyRes = R.string.voice_model_x_asr_160ms_accuracy,
+            accuracyDetailRes = R.string.voice_model_x_asr_160ms_accuracy_detail,
+            downloadUrl = "$RELEASE_BASE/sherpa-onnx-x-asr-160ms-streaming-zipformer-transducer-zh-en-int8-2026-06-05.tar.bz2",
+            archiveFileName = "sherpa-onnx-x-asr-160ms-streaming-zipformer-transducer-zh-en-int8-2026-06-05.tar.bz2",
+            archiveSizeBytes = 134_370_008L,
+            archiveSha256 = "bdf2c0f2474d34bf479871b0f298c74a6f6bf15f24a492dc5401aa3041811915",
+            files = listOf(
+                VoiceModelFile("encoder.int8.onnx", 155_278_641L),
+                VoiceModelFile("decoder.onnx", 11_309_084L),
+                VoiceModelFile("joiner.int8.onnx", 2_581_422L),
+                VoiceModelFile("tokens.txt", 59_240L)
+            ),
+            engine = VoiceEngineKind.StreamingZipformer,
+            encoderFile = "encoder.int8.onnx",
+            decoderFile = "decoder.onnx",
+            joinerFile = "joiner.int8.onnx",
+            modelType = "zipformer2"
+        ),
         VoiceModelSpec(
             id = "paraformer-zh-small-2024-03-09",
             folderName = "sherpa-onnx-paraformer-zh-small-2024-03-09",

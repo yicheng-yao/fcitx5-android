@@ -20,6 +20,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
@@ -43,11 +44,13 @@ class VoiceModelsFragment : Fragment() {
     private lateinit var importButton: Button
     private lateinit var permissionButton: Button
     private lateinit var statusText: TextView
+    private lateinit var progressBar: ProgressBar
     private lateinit var modelList: LinearLayout
 
     private lateinit var modelPicker: ActivityResultLauncher<Array<String>>
     private lateinit var permissionLauncher: ActivityResultLauncher<String>
     private var importing = false
+    private var importGeneration = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -76,6 +79,7 @@ class VoiceModelsFragment : Fragment() {
         importButton = view.findViewById(R.id.voice_models_import_button)
         permissionButton = view.findViewById(R.id.voice_models_permission_button)
         statusText = view.findViewById(R.id.voice_models_status)
+        progressBar = view.findViewById(R.id.voice_models_progress)
         modelList = view.findViewById(R.id.voice_models_list)
 
         importButton.setOnClickListener {
@@ -112,17 +116,37 @@ class VoiceModelsFragment : Fragment() {
     private fun importModel(uri: Uri) {
         if (importing) return
         importing = true
+        importGeneration += 1
+        val generation = importGeneration
         importButton.isEnabled = false
         val ctx = requireContext()
         val appCtx = ctx.applicationContext
         statusText.visibility = View.VISIBLE
-        statusText.setText(R.string.voice_models_importing)
+        statusText.text = ctx.getString(R.string.voice_models_importing_progress, 0)
+        progressBar.visibility = View.VISIBLE
+        progressBar.progress = 0
+        var lastReported = -1
+        val onProgress: (Int) -> Unit = { percent ->
+            if (percent != lastReported) {
+                lastReported = percent
+                activity?.runOnUiThread {
+                    if (!isAdded || view == null || !importing || generation != importGeneration) {
+                        return@runOnUiThread
+                    }
+                    progressBar.progress = percent
+                    statusText.text = ctx.getString(R.string.voice_models_importing_progress, percent)
+                }
+            }
+        }
         viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val spec = withContext(Dispatchers.IO) {
-                    VoiceModelManager.importArchive(appCtx, uri)
+                    VoiceModelManager.importArchive(appCtx, uri, onProgress)
                 }
                 if (!isAdded) return@launch
+                progressBar.progress = 100
+                progressBar.visibility = View.GONE
+                statusText.visibility = View.VISIBLE
                 statusText.text = ctx.getString(
                     R.string.voice_models_imported,
                     ctx.getString(spec.nameRes)
@@ -132,6 +156,7 @@ class VoiceModelsFragment : Fragment() {
                 throw e
             } catch (e: Exception) {
                 if (!isAdded) return@launch
+                progressBar.visibility = View.GONE
                 statusText.visibility = View.GONE
                 AlertDialog.Builder(ctx)
                     .setTitle(R.string.voice_models_import_failed_title)
@@ -141,6 +166,7 @@ class VoiceModelsFragment : Fragment() {
             } finally {
                 importing = false
                 importButton.isEnabled = true
+                progressBar.visibility = View.GONE
             }
         }
     }

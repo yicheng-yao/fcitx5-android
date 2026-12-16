@@ -51,6 +51,15 @@
             android:textSize="13sp"
             android:visibility="gone" />
 
+        <ProgressBar
+            android:id="@+id/voice_models_progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:max="100"
+            android:visibility="gone" />
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
