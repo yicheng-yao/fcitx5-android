@@ -1,0 +1,79 @@
+diff --git a/app/src/main/java/org/fcitx/fcitx5/android/data/prefs/AppPrefs.kt b/app/src/main/java/org/fcitx/fcitx5/android/data/prefs/AppPrefs.kt
+index 4c946bf..ea04f54 100644
+--- a/app/src/main/java/org/fcitx/fcitx5/android/data/prefs/AppPrefs.kt
++++ b/app/src/main/java/org/fcitx/fcitx5/android/data/prefs/AppPrefs.kt
+@@ -143,6 +143,12 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
+             switch(R.string.reset_keyboard_on_focus_change, "reset_keyboard_on_focus_change", true)
+         val expandToolbarByDefault =
+             switch(R.string.expand_toolbar_by_default, "expand_toolbar_by_default", false)
++        val keepCandidatesOnHide = switch(
++            R.string.keep_candidates_on_hide,
++            "keep_candidates_on_hide",
++            false,
++            R.string.keep_candidates_on_hide_summary
++        )
+         val inlineSuggestions = switch(R.string.inline_suggestions, "inline_suggestions", true)
+         val toolbarNumRowOnPassword =
+             switch(R.string.toolbar_num_row_on_password, "toolbar_num_row_on_password", true)
+diff --git a/app/src/main/java/org/fcitx/fcitx5/android/input/FcitxInputMethodService.kt b/app/src/main/java/org/fcitx/fcitx5/android/input/FcitxInputMethodService.kt
+index 3e2975b..c88be28 100644
+--- a/app/src/main/java/org/fcitx/fcitx5/android/input/FcitxInputMethodService.kt
++++ b/app/src/main/java/org/fcitx/fcitx5/android/input/FcitxInputMethodService.kt
+@@ -138,6 +138,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
+ 
+     private val prefs = AppPrefs.getInstance()
+     private val inlineSuggestions by prefs.keyboard.inlineSuggestions
++    private val keepCandidatesOnHide by prefs.keyboard.keepCandidatesOnHide
+     private val ignoreSystemCursor by prefs.advanced.ignoreSystemCursor
+ 
+     private val recreateInputViewPrefs: Array<ManagedPreference<*>> = arrayOf(
+@@ -1070,13 +1071,18 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
+         Timber.d("onFinishInputView: finishingInput=$finishingInput")
+         decorLocationUpdated = false
+         inputDeviceMgr.onFinishInputView()
+-        currentInputConnection?.apply {
+-            finishComposingText()
+-            monitorCursorAnchor(false)
+-        }
+-        resetComposingState()
+-        postFcitxJob {
+-            focusOutIn()
++        val keepCandidates = keepCandidatesOnHide && !finishingInput
++        if (!keepCandidates) {
++            currentInputConnection?.apply {
++                finishComposingText()
++                monitorCursorAnchor(false)
++            }
++            resetComposingState()
++            postFcitxJob {
++                focusOutIn()
++            }
++        } else {
++            Timber.d("Keeping composing state and candidates after hiding input view")
+         }
+         hideStatusIcon()
+         showingDialog?.dismiss()
+diff --git a/app/src/main/res/values-zh-rCN/strings.xml b/app/src/main/res/values-zh-rCN/strings.xml
+index 796abb6..803dfea 100644
+--- a/app/src/main/res/values-zh-rCN/strings.xml
++++ b/app/src/main/res/values-zh-rCN/strings.xml
+@@ -352,4 +352,7 @@
+     <string name="comma_long_press_unicode">长按逗号键：Unicode</string>
+     <string name="comma_long_press_clipboard">长按逗号键：剪贴板</string>
+     <string name="comma_long_press_punctuation">长按逗号键：标点面板</string>
++    <!-- Fork additions: 隐藏键盘时保留候选词 -->
++    <string name="keep_candidates_on_hide">隐藏键盘时保留候选词</string>
++    <string name="keep_candidates_on_hide_summary">隐藏键盘后重新打开时保留当前候选词；切换输入框或结束输入时仍会清空</string>
+ </resources>
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index 4bef78a..415bee3 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -352,4 +352,7 @@
+     <string name="comma_long_press_unicode">Long press comma: Unicode</string>
+     <string name="comma_long_press_clipboard">Long press comma: Clipboard</string>
+     <string name="comma_long_press_punctuation">Long press comma: Punctuation panel</string>
++    <!-- Fork additions: keep candidates when hiding keyboard -->
++    <string name="keep_candidates_on_hide">Keep candidates when hiding keyboard</string>
++    <string name="keep_candidates_on_hide_summary">Keep the current candidate list when the keyboard is hidden and shown again; it is still cleared when switching input fields or ending input</string>
+ </resources>
