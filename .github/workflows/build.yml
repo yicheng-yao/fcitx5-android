@@ -83,7 +83,23 @@ jobs:
             ABI_ARG="-PbuildABI=$ABI"
           fi
           echo "task=:app:$TASK abi=${ABI_ARG:-all}"
-          ./gradlew ":app:$TASK" $ABI_ARG --stacktrace
+          set +e
+          ./gradlew ":app:$TASK" $ABI_ARG --stacktrace 2>&1 | tee /tmp/build.log
+          STATUS=${PIPESTATUS[0]}
+          set -e
+          if [ "$STATUS" -ne 0 ]; then
+            {
+              echo "## Build failed diagnostics"
+              echo '```text'
+              grep -E "^e: |^w: .*error|^> Task .* FAILED|What went wrong|^FAILURE:|error:" /tmp/build.log | tail -100 || true
+              echo '```'
+              echo "### Tail"
+              echo '```text'
+              tail -80 /tmp/build.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit "$STATUS"
+          fi
 
       - name: Inspect APK
         run: |
