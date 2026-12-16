@@ -208,17 +208,17 @@ class TextKeyboard(
     }
 
     private fun spaceLabelTypeface(): Typeface {
-        val family = when (ThemeManager.prefs.spaceLabelFont.getValue()) {
-            SpaceLabelFont.Default -> return Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-            SpaceLabelFont.SansSerif -> "sans-serif"
-            SpaceLabelFont.Light -> "sans-serif-light"
-            SpaceLabelFont.Medium -> "sans-serif-medium"
-            SpaceLabelFont.Black -> "sans-serif-black"
-            SpaceLabelFont.Serif -> "serif"
-            SpaceLabelFont.Monospace -> "monospace"
-            SpaceLabelFont.Cursive -> "cursive"
+        val (base, baseWeight) = when (ThemeManager.prefs.spaceLabelFont.getValue()) {
+            SpaceLabelFont.Default -> Typeface.DEFAULT to 400
+            SpaceLabelFont.SansSerif -> Typeface.create("sans-serif", Typeface.NORMAL) to 400
+            SpaceLabelFont.Light -> Typeface.create("sans-serif-light", Typeface.NORMAL) to 300
+            SpaceLabelFont.Medium -> Typeface.create("sans-serif-medium", Typeface.NORMAL) to 500
+            SpaceLabelFont.Black -> Typeface.create("sans-serif-black", Typeface.NORMAL) to 900
+            SpaceLabelFont.Serif -> Typeface.create("serif", Typeface.NORMAL) to 400
+            SpaceLabelFont.Monospace -> Typeface.create("monospace", Typeface.NORMAL) to 400
+            SpaceLabelFont.Cursive -> Typeface.create("cursive", Typeface.NORMAL) to 400
         }
-        return Typeface.create(family, Typeface.NORMAL)
+        return KeyTextStyle.typeface(base, KeyTextStyle.scaleWeight(baseWeight))
     }
 
     private fun transformPopupPreview(c: String): String {
