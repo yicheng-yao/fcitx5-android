@@ -8,11 +8,14 @@ package org.fcitx.fcitx5.android.input
 import android.annotation.SuppressLint
 import android.content.res.Configuration
 import android.graphics.Point
+import android.graphics.Region
 import android.os.Build
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InlineSuggestionsResponse
+import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.annotation.Keep
 import androidx.annotation.RequiresApi
@@ -32,6 +35,7 @@ import org.fcitx.fcitx5.android.input.broadcast.PunctuationComponent
 import org.fcitx.fcitx5.android.input.broadcast.ReturnKeyDrawableComponent
 import org.fcitx.fcitx5.android.input.candidates.horizontal.HorizontalCandidateComponent
 import org.fcitx.fcitx5.android.input.keyboard.CommonKeyActionListener
+import org.fcitx.fcitx5.android.input.keyboard.FloatingKeyboardHandleView
 import org.fcitx.fcitx5.android.input.keyboard.KeyboardHeightPercentBase.DisplayMetrics
 import org.fcitx.fcitx5.android.input.keyboard.KeyboardHeightPercentBase.RealSize
 import org.fcitx.fcitx5.android.input.keyboard.KeyboardWindow
@@ -67,8 +71,11 @@ import splitties.views.dsl.core.view
 import splitties.views.dsl.core.wrapContent
 import splitties.views.imageDrawable
 import timber.log.Timber
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.roundToInt
 
-@SuppressLint("ViewConstructor")
+@SuppressLint("ViewConstructor", "ClickableViewAccessibility")
 class InputView(
     service: FcitxInputMethodService,
     fcitx: FcitxConnection,
@@ -132,7 +139,9 @@ class InputView(
         broadcaster.onScopeSetupFinished(scope)
     }
 
-    private val keyboardPrefs = AppPrefs.getInstance().keyboard
+    private val appPrefs = AppPrefs.getInstance()
+    private val keyboardPrefs = appPrefs.keyboard
+    private val internalPrefs = appPrefs.internal
 
     private val focusChangeResetKeyboard by keyboardPrefs.focusChangeResetKeyboard
 
@@ -142,6 +151,11 @@ class InputView(
     private val keyboardSidePaddingLandscape = keyboardPrefs.keyboardSidePaddingLandscape
     private val keyboardBottomPadding = keyboardPrefs.keyboardBottomPadding
     private val keyboardBottomPaddingLandscape = keyboardPrefs.keyboardBottomPaddingLandscape
+    private val floatingKeyboardPref = keyboardPrefs.floatingKeyboard
+
+    private val floatingScalePref = internalPrefs.floatingKeyboardScale
+    private val floatingXPref = internalPrefs.floatingKeyboardX
+    private val floatingYPref = internalPrefs.floatingKeyboardY
 
     private val advancedPrefs = AppPrefs.getInstance().advanced
     private val keyboardHeightPercentBase = advancedPrefs.keyboardHeightPercentBase
@@ -153,6 +167,7 @@ class InputView(
         keyboardSidePaddingLandscape,
         keyboardBottomPadding,
         keyboardBottomPaddingLandscape,
+        floatingKeyboardPref,
         keyboardHeightPercentBase,
     )
 
@@ -196,14 +211,128 @@ class InputView(
             return dp(value)
         }
 
+    val keyboardView: View
+
+    private val floatingMinScale = 0.45f
+    private val floatingMaxScale = 1.0f
+    private val floatingHandleHeight = dp(30)
+    private val floatingMoveHandleWidth = dp(64)
+    private val floatingResizeHandleWidth = dp(36)
+
+    private var floatingMode = floatingKeyboardPref.getValue()
+    private var floatingScale = 0.82f
+    private var floatingX = 0f
+    private var floatingY = 0f
+    private var floatingGeometryApplied = false
+    private var navbarBottomInset = 0
+    private var dragStartRawX = 0f
+    private var dragStartRawY = 0f
+    private var dragStartX = 0f
+    private var dragStartY = 0f
+    private var resizeAnchorX = 0f
+    private var resizeAnchorY = 0f
+    private var resizeStartDistance = 1f
+    private var resizeStartScale = 1f
+
+    private val moveHandle = FloatingKeyboardHandleView(
+        context, false, theme.keyBackgroundColor, theme.keyTextColor
+    ).apply {
+        contentDescription = context.getString(R.string.floating_keyboard_move_handle)
+        visibility = GONE
+    }
+
+    private val resizeHandle = FloatingKeyboardHandleView(
+        context, true, theme.keyBackgroundColor, theme.keyTextColor
+    ).apply {
+        contentDescription = context.getString(R.string.floating_keyboard_resize_handle)
+        visibility = GONE
+    }
+
+    private val floatingOverlay = FrameLayout(context).apply {
+        isClickable = false
+        isFocusable = false
+        visibility = GONE
+        addView(moveHandle, FrameLayout.LayoutParams(floatingMoveHandleWidth, floatingHandleHeight))
+        addView(resizeHandle, FrameLayout.LayoutParams(floatingResizeHandleWidth, floatingHandleHeight))
+    }
+
+    private val moveHandleTouchListener = OnTouchListener { _, event ->
+        if (!floatingMode) return@OnTouchListener false
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                dragStartRawX = event.rawX
+                dragStartRawY = event.rawY
+                dragStartX = floatingX
+                dragStartY = floatingY
+                parent?.requestDisallowInterceptTouchEvent(true)
+                true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                applyFloatingGeometry(
+                    dragStartX + (event.rawX - dragStartRawX),
+                    dragStartY + (event.rawY - dragStartRawY),
+                    floatingScale
+                )
+                true
+            }
+            MotionEvent.ACTION_UP -> {
+                saveFloatingGeometry()
+                parent?.requestDisallowInterceptTouchEvent(false)
+                true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                parent?.requestDisallowInterceptTouchEvent(false)
+                true
+            }
+            else -> false
+        }
+    }
+
+    private val resizeHandleTouchListener = OnTouchListener { _, event ->
+        if (!floatingMode) return@OnTouchListener false
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                val loc = IntArray(2)
+                keyboardView.getLocationOnScreen(loc)
+                resizeAnchorX = loc[0].toFloat()
+                resizeAnchorY = loc[1].toFloat()
+                resizeStartDistance = hypot(
+                    event.rawX - resizeAnchorX, event.rawY - resizeAnchorY
+                ).coerceAtLeast(1f)
+                resizeStartScale = floatingScale
+                parent?.requestDisallowInterceptTouchEvent(true)
+                true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val dist = hypot(
+                    event.rawX - resizeAnchorX, event.rawY - resizeAnchorY
+                )
+                val newScale =
+                    (resizeStartScale * dist / resizeStartDistance).coerceIn(
+                        floatingMinScale, floatingMaxScale
+                    )
+                applyFloatingGeometry(floatingX, floatingY, newScale)
+                true
+            }
+            MotionEvent.ACTION_UP -> {
+                saveFloatingGeometry()
+                parent?.requestDisallowInterceptTouchEvent(false)
+                true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                parent?.requestDisallowInterceptTouchEvent(false)
+                true
+            }
+            else -> false
+        }
+    }
+
     @Keep
     private val onKeyboardSizeChangeListener = ManagedPreferenceProvider.OnChangeListener { key ->
         if (keyboardSizePrefs.any { it.key == key }) {
             updateKeyboardSize()
         }
     }
-
-    val keyboardView: View
 
     init {
         // MUST call before any operation
@@ -264,6 +393,25 @@ class InputView(
             })
         }
 
+        moveHandle.setOnTouchListener(moveHandleTouchListener)
+        resizeHandle.setOnTouchListener(resizeHandleTouchListener)
+        keyboardView.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or_, ob ->
+            if (floatingMode && (l != ol || t != ot || r != or_ || b != ob)) {
+                keyboardView.post { if (floatingMode) applyFloatingGeometryFromPrefs() }
+            }
+        }
+        preedit.ui.root.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or_, ob ->
+            if (floatingMode && floatingGeometryApplied &&
+                (l != ol || t != ot || r != or_ || b != ob)
+            ) {
+                preedit.ui.root.post {
+                    if (floatingMode && floatingGeometryApplied) {
+                        applyFloatingGeometry(floatingX, floatingY, floatingScale)
+                    }
+                }
+            }
+        }
+
         updateKeyboardSize()
 
         add(preedit.ui.root, lParams(matchParent, wrapContent) {
@@ -278,19 +426,26 @@ class InputView(
             centerVertically()
             centerHorizontally()
         })
+        add(floatingOverlay, lParams(matchParent, matchParent) {
+            centerVertically()
+            centerHorizontally()
+        })
 
         keyboardPrefs.registerOnChangeListener(onKeyboardSizeChangeListener)
         advancedPrefs.registerOnChangeListener(onKeyboardSizeChangeListener)
     }
 
     private fun updateKeyboardSize() {
+        val floating = floatingKeyboardPref.getValue()
+        floatingMode = floating
         windowManager.view.updateLayoutParams {
             height = keyboardHeightPx
         }
-        bottomPaddingSpace.updateLayoutParams {
-            height = keyboardBottomPaddingPx
+        bottomPaddingSpace.updateLayoutParams<LayoutParams> {
+            height = if (floating) 0 else keyboardBottomPaddingPx
+            bottomMargin = if (floating) 0 else navbarBottomInset
         }
-        val sidePadding = keyboardSidePaddingPx
+        val sidePadding = if (floating) 0 else keyboardSidePaddingPx
         if (sidePadding == 0) {
             // hide side padding space views when unnecessary
             leftPaddingSpace.visibility = GONE
@@ -319,11 +474,170 @@ class InputView(
         }
         preedit.ui.root.setPadding(sidePadding, 0, sidePadding, 0)
         kawaiiBar.view.setPadding(sidePadding, 0, sidePadding, 0)
+        if (floating) {
+            floatingOverlay.visibility = VISIBLE
+            moveHandle.visibility = VISIBLE
+            resizeHandle.visibility = VISIBLE
+            keyboardView.pivotX = 0f
+            keyboardView.pivotY = 0f
+            preedit.ui.root.pivotX = 0f
+            preedit.ui.root.pivotY = 0f
+            floatingGeometryApplied = false
+            keyboardView.post {
+                if (floatingMode) applyFloatingGeometryFromPrefs()
+            }
+        } else {
+            resetFloatingKeyboard()
+        }
+    }
+
+    private fun resetFloatingKeyboard() {
+        floatingGeometryApplied = false
+        floatingOverlay.visibility = GONE
+        moveHandle.visibility = GONE
+        resizeHandle.visibility = GONE
+        keyboardView.apply {
+            scaleX = 1f
+            scaleY = 1f
+            translationX = 0f
+            translationY = 0f
+            pivotX = 0f
+            pivotY = 0f
+        }
+        preedit.ui.root.apply {
+            scaleX = 1f
+            scaleY = 1f
+            translationX = 0f
+            translationY = 0f
+            pivotX = 0f
+            pivotY = 0f
+        }
+        service.requestInputInsetsUpdate()
+    }
+
+    private fun applyFloatingGeometryFromPrefs() {
+        if (!floatingMode) return
+        val pw = width.toFloat()
+        val ph = height.toFloat()
+        val kw = keyboardView.width.toFloat()
+        val kh = keyboardView.height.toFloat()
+        if (pw <= 0f || ph <= 0f || kw <= 0f || kh <= 0f) return
+        val scale = floatingScalePref.getValue().coerceIn(floatingMinScale, floatingMaxScale)
+        val sw = kw * scale
+        val sh = kh * scale
+        val minX = 0f
+        val maxX = max(0f, pw - sw)
+        val minY = (floatingHandleHeight + dp(8)).toFloat()
+        val maxY = max(minY, ph - sh - dp(4))
+        val xf = floatingXPref.getValue()
+        val yf = floatingYPref.getValue()
+        val x = if (xf < 0f) (minX + maxX) / 2f else xf.coerceIn(0f, 1f) * maxX
+        val y = if (yf < 0f) maxY else minY + yf.coerceIn(0f, 1f) * (maxY - minY)
+        applyFloatingGeometry(x, y, scale)
+    }
+
+    private fun applyFloatingGeometry(x: Float, y: Float, scale: Float) {
+        if (!floatingMode) return
+        val pw = width.toFloat()
+        val ph = height.toFloat()
+        val kw = keyboardView.width.toFloat()
+        val kh = keyboardView.height.toFloat()
+        if (pw <= 0f || ph <= 0f || kw <= 0f || kh <= 0f) return
+        val s = scale.coerceIn(floatingMinScale, floatingMaxScale)
+        val sw = kw * s
+        val sh = kh * s
+        val minX = 0f
+        val maxX = max(0f, pw - sw)
+        val minY = (floatingHandleHeight + dp(8)).toFloat()
+        val maxY = max(minY, ph - sh - dp(4))
+        val cx = x.coerceIn(minX, maxX)
+        val cy = y.coerceIn(minY, maxY)
+        floatingScale = s
+        floatingX = cx
+        floatingY = cy
+        floatingGeometryApplied = true
+
+        keyboardView.pivotX = 0f
+        keyboardView.pivotY = 0f
+        keyboardView.scaleX = s
+        keyboardView.scaleY = s
+        keyboardView.translationX = cx
+        keyboardView.translationY = cy - (ph - kh)
+
+        val handleTop = cy - floatingHandleHeight - dp(2)
+        moveHandle.translationX = cx + sw / 2f - floatingMoveHandleWidth / 2f
+        moveHandle.translationY = handleTop
+        resizeHandle.translationX = cx + sw - floatingResizeHandleWidth
+        resizeHandle.translationY = handleTop
+
+        updateFloatingPreedit(cx, cy, s)
+        service.requestInputInsetsUpdate()
+    }
+
+    private fun updateFloatingPreedit(cx: Float, cy: Float, scale: Float) {
+        val root = preedit.ui.root
+        val preeditHeight = root.height.toFloat()
+        val reserve = floatingHandleHeight + dp(6)
+        val targetTop = cy - reserve - preeditHeight * scale
+        root.pivotX = 0f
+        root.pivotY = 0f
+        root.scaleX = scale
+        root.scaleY = scale
+        root.translationX = cx
+        root.translationY = targetTop - root.top
+    }
+
+    private fun saveFloatingGeometry() {
+        if (!floatingMode) return
+        val pw = width.toFloat()
+        val ph = height.toFloat()
+        val kw = keyboardView.width.toFloat()
+        val kh = keyboardView.height.toFloat()
+        if (pw <= 0f || ph <= 0f || kw <= 0f || kh <= 0f) return
+        val sw = kw * floatingScale
+        val sh = kh * floatingScale
+        val maxX = max(0f, pw - sw)
+        val minY = (floatingHandleHeight + dp(8)).toFloat()
+        val maxY = max(minY, ph - sh - dp(4))
+        val xf = if (maxX > 0f) floatingX / maxX else 0f
+        val yf = if (maxY > minY) (floatingY - minY) / (maxY - minY) else 0f
+        floatingScalePref.setValue(floatingScale)
+        floatingXPref.setValue(xf.coerceIn(0f, 1f))
+        floatingYPref.setValue(yf.coerceIn(0f, 1f))
+    }
+
+    /**
+     * Fill [region] with the touchable bounds of the floating keyboard and its handles.
+     * Returns false when the keyboard is docked.
+     */
+    fun fillFloatingTouchableRegion(region: Region): Boolean {
+        if (!floatingMode) return false
+        val loc = IntArray(2)
+        keyboardView.getLocationInWindow(loc)
+        val left = loc[0].toFloat()
+        val top = loc[1].toFloat()
+        val right = left + keyboardView.width * keyboardView.scaleX
+        val bottom = top + keyboardView.height * keyboardView.scaleY
+        region.set(
+            left.roundToInt(), top.roundToInt(),
+            right.roundToInt(), bottom.roundToInt()
+        )
+        arrayOf(moveHandle, resizeHandle).forEach { handle ->
+            if (handle.visibility == VISIBLE) {
+                handle.getLocationInWindow(loc)
+                region.union(
+                    loc[0], loc[1],
+                    loc[0] + handle.width, loc[1] + handle.height
+                )
+            }
+        }
+        return true
     }
 
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
+        navbarBottomInset = getNavBarBottomInset(insets)
         bottomPaddingSpace.updateLayoutParams<LayoutParams> {
-            bottomMargin = getNavBarBottomInset(insets)
+            bottomMargin = if (floatingKeyboardPref.getValue()) 0 else navbarBottomInset
         }
         return insets
     }
