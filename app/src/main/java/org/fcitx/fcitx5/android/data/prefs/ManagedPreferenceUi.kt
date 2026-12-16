@@ -23,6 +23,8 @@ abstract class ManagedPreferenceUi<T : Preference>(
     private val enableUiOn: (() -> Boolean)? = null
 ) {
 
+    abstract val titleRes: Int
+
     abstract fun createUi(context: Context): T
 
     fun isEnabled() = enableUiOn?.invoke() ?: true
@@ -36,6 +38,8 @@ abstract class ManagedPreferenceUi<T : Preference>(
         val summary: Int? = null,
         enableUiOn: (() -> Boolean)? = null
     ) : ManagedPreferenceUi<MySwitchPreference>(key, enableUiOn) {
+        override val titleRes: Int get() = title
+
         override fun createUi(context: Context) = MySwitchPreference(context).apply {
             key = this@Switch.key
             isIconSpaceReserved = false
@@ -58,6 +62,8 @@ abstract class ManagedPreferenceUi<T : Preference>(
         val entryLabels: List<Int>,
         enableUiOn: (() -> Boolean)? = null
     ) : ManagedPreferenceUi<ListPreference>(key, enableUiOn) {
+        override val titleRes: Int get() = title
+
         override fun createUi(context: Context) = ListPreference(context).apply {
             key = this@StringList.key
             isIconSpaceReserved = false
@@ -78,6 +84,8 @@ abstract class ManagedPreferenceUi<T : Preference>(
         val defaultValue: String,
         enableUiOn: (() -> Boolean)? = null
     ) : ManagedPreferenceUi<ListPreference>(key, enableUiOn) {
+        override val titleRes: Int get() = title
+
         override fun createUi(context: Context) = ListPreference(context).apply {
             key = this@VoiceInputList.key
             isIconSpaceReserved = false
@@ -113,6 +121,8 @@ abstract class ManagedPreferenceUi<T : Preference>(
         val unit: String = "",
         enableUiOn: (() -> Boolean)? = null
     ) : ManagedPreferenceUi<EditTextPreference>(key, enableUiOn) {
+        override val titleRes: Int get() = title
+
         override fun createUi(context: Context) = EditTextIntPreference(context).apply {
             key = this@EditTextInt.key
             isIconSpaceReserved = false
@@ -140,6 +150,8 @@ abstract class ManagedPreferenceUi<T : Preference>(
         val defaultLabel: Int? = null,
         enableUiOn: (() -> Boolean)? = null
     ) : ManagedPreferenceUi<DialogSeekBarPreference>(key, enableUiOn) {
+        override val titleRes: Int get() = title
+
         override fun createUi(context: Context) = DialogSeekBarPreference(context).apply {
             key = this@SeekBarInt.key
             isIconSpaceReserved = false
@@ -163,6 +175,8 @@ abstract class ManagedPreferenceUi<T : Preference>(
         val defaultValue: Int,
         enableUiOn: (() -> Boolean)? = null
     ) : ManagedPreferenceUi<KeyTextColorPreference>(key, enableUiOn) {
+        override val titleRes: Int get() = title
+
         override fun createUi(context: Context) = KeyTextColorPreference(context).apply {
             key = this@KeyTextColor.key
             isIconSpaceReserved = false
@@ -193,6 +207,8 @@ abstract class ManagedPreferenceUi<T : Preference>(
         val defaultLabel: Int? = null,
         enableUiOn: (() -> Boolean)? = null
     ) : ManagedPreferenceUi<TwinSeekBarPreference>(key, enableUiOn) {
+        override val titleRes: Int get() = title
+
         override fun createUi(context: Context) = TwinSeekBarPreference(context).apply {
             setTitle(this@TwinSeekBarInt.title)
             setDialogTitle(this@TwinSeekBarInt.title)
