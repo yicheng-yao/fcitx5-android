@@ -98,6 +98,10 @@ jobs:
               tail -80 /tmp/build.log
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
+            cp /tmp/build.log build-error.log
+            git add -f build-error.log
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "ci: build error log"
+            git push -f origin HEAD:refs/heads/ci-log || true
             exit "$STATUS"
           fi
 
