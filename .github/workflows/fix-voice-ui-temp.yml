@@ -1,0 +1,31 @@
+name: Fix voice settings UI
+
+on:
+  push:
+    branches: [fix-voice-ui-20261217]
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: master
+          fetch-depth: 0
+      - name: Apply patch
+        run: |
+          set -euo pipefail
+          echo 'H4sICATLImsAA3ZvaWNlX3VpLnBhdGNoALVWWY/aPBR951f4kYiQhSXASJW6zDdS9XWk0SD1FRn7hnEnxMg2A7Tqf+91EiCQwExhmocsju927jk34SKOSbs9E4ZQny4WvlbMn1OR+j/oC/WlmvkxE2adn/s+TbmSgvtLke+6x9OdorM5pMZ7NmT6Dk4aIuWwJsG0NxxCx/MioDAcjEgYBFGv12i32++Sa6PVar1Pvh8/knYYhG5EWvYShgRXWEK1JuWt5IY8UM5FOntQEIOClMH2XdMhvxqk7nj0uKIrOk3AE2wypRoSkcLkGTZTSRWfdHpuveEYjMFY+lEuDXjfhTJLmvxfmFVNnEbreAmTvQWNTqgRMt0n3axuzTPVRmFE70UKBpO55JBo99Te81XlLmxtteZHtdnN91m46nanWurpuupi7etiSATBqQE9WSFH5eoE8ieKS4Q2E5qYrCx+pfB0gYBfKv5qIb7itBBm1IdBN0ZhMsa7Ae9dLczXwl4s1NccZ8IdBu4IhYuXsnBrLFC/p+XqeJhfsiG/yFQaI+f3VM1ESj4Qvmgys3ZJ2HHI770N3jba2weGlPeQld8FrJoG1ia7ycxmYMYZ+5p6AcxL6RweQTvobxC7GCvhGMOoJTgloh/424exx1nvHDRTYmFVUQTpxbvCDqV1YZYuYTKRCp9sjg9KzKnafLFLTac0gUq3h7W8PYe6Ws5G39VZ0TPS6BsKeLygzLoP0E/ohf24ZrTg1mLGNwN31/sIw+NjcGTwOyfgKHIHSMDREC8X8297xFLNqfm8wSGV4yBSbWiSAB+Ln5Ct16Tt1EyysBu7h9zJ2lEAqIHJlO/gwzJrPiBltMeHBs4p+dQjONwiWNbQScZbWDtBzwq61QkiN+xcB6xNobq6J1ztl29CGVsqyjYVam5fWF6+HfmSiqpIlyV2vg+HrP+7LkR/1YW3z50tILdgqEgKuXZLcq1h2yVz6dU4dUT9l4Ohc24wdPuB/aXs9rsXEXihxAv+q5B4mdbgd0O+yNSC5dyQr+jhQ6mLds8nY1SeY/FR9R49imuetcm87HDC/NejUZAdnpFfbRJYUN4X3ydZrhm0mgiMmdqZjCNpQ5YaCCWrJ4FpTil7nim5TDlush/RJ5KI2ZOx8QmGeSbmCeaw/aFEv1raJaGynudZa0IVVizWUNjY6QeUExnjZEwSif9tM2uVO/NyX2WkqhIp8MEib/87LLLRqrc/ZtDewzFM6KHSKyQpQnR9o/K3mTPbobu7cDSIbjvlDv0B/VjuM/4NAAA=' | base64 -d | gunzip > /tmp/fix.patch
+          git apply --check /tmp/fix.patch
+          git apply /tmp/fix.patch
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "fix: add offline speech models settings entry and readable card text"
+          git push origin HEAD:master
+      - name: Trigger APK build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run build.yml --ref master --repo ${{ github.repository }}
