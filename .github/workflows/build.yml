@@ -42,7 +42,7 @@ jobs:
 
       - name: Checkout required submodules
         run: |
-          git submodule update --init --depth 1 -- \
+          git submodule update --init --recursive --depth 1 -- \
             lib/fcitx5/src/main/cpp/fcitx5 \
             lib/fcitx5/src/main/cpp/prebuilt \
             lib/fcitx5-lua/src/main/cpp/fcitx5-lua \
