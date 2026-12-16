@@ -258,12 +258,14 @@ class VoiceInputController(
         model: VoiceModelSpec,
         state: SessionState
     ): String {
-        var engine: VoiceEngine? = null
+        var lease: VoiceEngineLease? = null
         var record: AudioRecord? = null
+        var completed = false
         try {
             // This can take a moment for larger models; the space bar shows a waiting state.
-            val voiceEngine = VoiceEngineFactory.create(service, model)
-            engine = voiceEngine
+            val voiceLease = VoiceModelPreloader.acquire(service, model)
+            lease = voiceLease
+            val voiceEngine = voiceLease.engine
             if (state.cancelRequested || state.stopRequested) return ""
 
             val audioRecord = try {
@@ -348,10 +350,15 @@ class VoiceInputController(
                 }
             }
             val samples = all.copyOf(total)
-            return voiceEngine.finish(samples).trim()
+            val result = voiceEngine.finish(samples).trim()
+            completed = true
+            return result
         } finally {
             record?.let(::stopRecord)
-            engine?.let { e -> runCatching { e.close() } }
+            lease?.let { current ->
+                if (completed) VoiceModelPreloader.release(current)
+                else VoiceModelPreloader.discard(current)
+            }
         }
     }
 

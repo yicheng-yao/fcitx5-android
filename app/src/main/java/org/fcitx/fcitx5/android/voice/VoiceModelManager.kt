@@ -53,6 +53,7 @@ object VoiceModelManager {
     fun setActive(context: Context, spec: VoiceModelSpec) {
         if (isInstalled(context, spec)) {
             AppPrefs.getInstance().internal.voiceModelId.setValue(spec.id)
+            VoiceModelPreloader.onVoiceSettingsChanged(context.applicationContext)
         }
     }
 
@@ -61,6 +62,9 @@ object VoiceModelManager {
         val deleted = !dir.exists() || dir.deleteRecursively()
         if (deleted && AppPrefs.getInstance().internal.voiceModelId.getValue() == spec.id) {
             AppPrefs.getInstance().internal.voiceModelId.setValue("")
+        }
+        if (deleted) {
+            VoiceModelPreloader.onVoiceSettingsChanged(context.applicationContext)
         }
         return deleted
     }
@@ -261,6 +265,7 @@ object VoiceModelManager {
             }
             backup.deleteRecursively()
             AppPrefs.getInstance().internal.voiceModelId.setValue(spec.id)
+            VoiceModelPreloader.onVoiceSettingsChanged(ctx)
             report(100)
             return spec
         } finally {

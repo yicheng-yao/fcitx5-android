@@ -74,6 +74,7 @@ import org.fcitx.fcitx5.android.utils.monitorCursorAnchor
 import org.fcitx.fcitx5.android.utils.styledColorOrDefault
 import org.fcitx.fcitx5.android.utils.styledFloat
 import org.fcitx.fcitx5.android.utils.withBatchEdit
+import org.fcitx.fcitx5.android.voice.VoiceModelPreloader
 import splitties.bitflags.hasFlag
 import splitties.dimensions.dp
 import timber.log.Timber
@@ -225,6 +226,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             }
         }
         super.onCreate()
+        VoiceModelPreloader.preloadNativeLibrary()
         decorView = window.window!!.decorView
         contentView = decorView.findViewById(android.R.id.content)
         /**
@@ -621,6 +623,11 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         lastKnownConfig = Configuration(newConfig)
     }
 
+    override fun onWindowHidden() {
+        super.onWindowHidden()
+        VoiceModelPreloader.onKeyboardHidden()
+    }
+
     override fun onWindowShown() {
         super.onWindowShown()
         highlightColor =
@@ -843,7 +850,9 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             // because onStartInputView will always be called after onStartInput,
             // editorInfo and capFlags should be up-to-date
             inputView?.startInput(info, capabilityFlags, restarting)
+            VoiceModelPreloader.onKeyboardShown(this)
         } else {
+            VoiceModelPreloader.onKeyboardHidden()
             if (currentInputConnection?.monitorCursorAnchor() != true) {
                 if (!decorLocationUpdated) {
                     updateDecorLocation()
@@ -1134,6 +1143,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     override fun onFinishInputView(finishingInput: Boolean) {
         Timber.d("onFinishInputView: finishingInput=$finishingInput")
         inputView?.cancelVoiceInput()
+        VoiceModelPreloader.onKeyboardHidden()
         decorLocationUpdated = false
         inputDeviceMgr.onFinishInputView()
         val keepCandidates = keepCandidatesOnHide && !finishingInput
@@ -1155,6 +1165,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     override fun onFinishInput() {
         Timber.d("onFinishInput")
+        VoiceModelPreloader.onKeyboardHidden()
         postFcitxJob {
             focus(false)
         }
@@ -1173,7 +1184,13 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         }
     }
 
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        VoiceModelPreloader.onTrimMemory()
+    }
+
     override fun onDestroy() {
+        VoiceModelPreloader.onKeyboardHidden()
         recreateInputViewPrefs.forEach {
             it.unregisterOnChangeListener(recreateInputViewListener)
         }

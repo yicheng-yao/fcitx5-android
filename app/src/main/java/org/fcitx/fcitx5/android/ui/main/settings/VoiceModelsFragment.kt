@@ -39,6 +39,7 @@ import org.fcitx.fcitx5.android.input.keyboard.SpaceLongPressBehavior
 import org.fcitx.fcitx5.android.utils.toast
 import org.fcitx.fcitx5.android.voice.VoiceModelCatalog
 import org.fcitx.fcitx5.android.voice.VoiceModelManager
+import org.fcitx.fcitx5.android.voice.VoiceModelPreloader
 import org.fcitx.fcitx5.android.voice.VoiceModelSpec
 import java.util.Locale
 
@@ -46,6 +47,8 @@ class VoiceModelsFragment : Fragment() {
 
     private lateinit var enableSwitch: SwitchCompat
     private lateinit var enableSummary: TextView
+    private lateinit var preloadSwitch: SwitchCompat
+    private lateinit var preloadSummary: TextView
     private lateinit var keyboardMethodSummary: TextView
     private lateinit var keyboardMethodButton: Button
     private lateinit var endDelayButton: Button
@@ -86,6 +89,8 @@ class VoiceModelsFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         enableSwitch = view.findViewById(R.id.voice_models_enable_switch)
         enableSummary = view.findViewById(R.id.voice_models_enable_summary)
+        preloadSwitch = view.findViewById(R.id.voice_models_preload_switch)
+        preloadSummary = view.findViewById(R.id.voice_models_preload_summary)
         keyboardMethodSummary = view.findViewById(R.id.voice_models_keyboard_method_summary)
         keyboardMethodButton = view.findViewById(R.id.voice_models_keyboard_method_button)
         endDelayButton = view.findViewById(R.id.voice_models_end_delay_button)
@@ -103,7 +108,18 @@ class VoiceModelsFragment : Fragment() {
         }
         enableSwitch.setOnCheckedChangeListener { _, checked ->
             val pref = AppPrefs.getInstance().internal.voiceInputEnabled
-            if (pref.getValue() != checked) pref.setValue(checked)
+            if (pref.getValue() != checked) {
+                pref.setValue(checked)
+                VoiceModelPreloader.onVoiceSettingsChanged(requireContext().applicationContext)
+            }
+            refreshVoiceControls()
+        }
+        preloadSwitch.setOnCheckedChangeListener { _, checked ->
+            val pref = AppPrefs.getInstance().internal.voiceInputPreloadModel
+            if (pref.getValue() != checked) {
+                pref.setValue(checked)
+                VoiceModelPreloader.onVoiceSettingsChanged(requireContext().applicationContext)
+            }
             refreshVoiceControls()
         }
         keyboardMethodButton.setOnClickListener { showKeyboardMethodDialog() }
@@ -127,6 +143,12 @@ class VoiceModelsFragment : Fragment() {
         enableSummary.text = ctx.getString(
             if (enabled) R.string.voice_models_enable_summary_on
             else R.string.voice_models_enable_summary_off
+        )
+        val preload = prefs.internal.voiceInputPreloadModel.getValue()
+        if (preloadSwitch.isChecked != preload) preloadSwitch.isChecked = preload
+        preloadSummary.text = ctx.getString(
+            if (preload) R.string.voice_models_preload_summary_on
+            else R.string.voice_models_preload_summary_off
         )
         val behavior = prefs.keyboard.spaceKeyLongPressBehavior.getValue()
         val keyboardReady = behavior == SpaceLongPressBehavior.VoiceInput

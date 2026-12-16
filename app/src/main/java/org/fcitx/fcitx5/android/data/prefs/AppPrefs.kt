@@ -43,6 +43,7 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val floatingKeyboardY = float("floating_keyboard_y", -1f)
         val voiceModelId = string("voice_model_id", "")
         val voiceInputEnabled = bool("voice_input_enabled", true)
+        val voiceInputPreloadModel = bool("voice_input_preload_model", false)
         val voiceInputEndDelayMs = int("voice_input_end_delay_ms", 1000)
     }
 

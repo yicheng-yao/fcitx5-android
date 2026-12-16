@@ -66,41 +66,69 @@ private class OfflineVoiceEngine(
 }
 
 private class StreamingVoiceEngine(
-    private val recognizer: OnlineRecognizer,
-    private val stream: OnlineStream
+    private val recognizer: OnlineRecognizer
 ) : VoiceEngine {
+    private var stream: OnlineStream? = recognizer.createStream()
     private var released = false
+
+    private fun currentStream(): OnlineStream {
+        return stream ?: recognizer.createStream().also { stream = it }
+    }
 
     override fun acceptChunk(samples: FloatArray): String? {
         if (samples.isEmpty()) return null
-        stream.acceptWaveform(samples, VOICE_SAMPLE_RATE)
-        while (recognizer.isReady(stream)) {
-            recognizer.decode(stream)
+        val s = currentStream()
+        s.acceptWaveform(samples, VOICE_SAMPLE_RATE)
+        while (recognizer.isReady(s)) {
+            recognizer.decode(s)
         }
-        return recognizer.getResult(stream).text.trim()
+        return recognizer.getResult(s).text.trim()
     }
 
     override fun finish(allSamples: FloatArray): String {
-        // Add a little trailing silence so the last word is flushed.
-        stream.acceptWaveform(FloatArray(VOICE_SAMPLE_RATE / 2), VOICE_SAMPLE_RATE)
-        stream.inputFinished()
-        while (recognizer.isReady(stream)) {
-            recognizer.decode(stream)
+        val s = currentStream()
+        return try {
+            // Add a little trailing silence so the last word is flushed.
+            s.acceptWaveform(FloatArray(VOICE_SAMPLE_RATE / 2), VOICE_SAMPLE_RATE)
+            s.inputFinished()
+            while (recognizer.isReady(s)) {
+                recognizer.decode(s)
+            }
+            recognizer.getResult(s).text.trim()
+        } finally {
+            runCatching { s.release() }
+                .onFailure { Log.w(VOICE_ENGINE_TAG, "Failed to release online stream", it) }
+            if (stream === s) stream = null
         }
-        return recognizer.getResult(stream).text.trim()
     }
 
     override fun close() {
         if (released) return
         released = true
-        runCatching { stream.release() }
-            .onFailure { Log.w(VOICE_ENGINE_TAG, "Failed to release online stream", it) }
+        stream?.let { s ->
+            runCatching { s.release() }
+                .onFailure { Log.w(VOICE_ENGINE_TAG, "Failed to release online stream", it) }
+        }
+        stream = null
         runCatching { recognizer.release() }
             .onFailure { Log.w(VOICE_ENGINE_TAG, "Failed to release online recognizer", it) }
     }
 }
 
 object VoiceEngineFactory {
+    private val nativeLibraryLoaded = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** Load the sherpa-onnx JNI library early so the first long-press does not pay for it. */
+    fun preloadNativeLibrary() {
+        if (!nativeLibraryLoaded.compareAndSet(false, true)) return
+        try {
+            System.loadLibrary("sherpa-onnx-jni")
+        } catch (t: Throwable) {
+            nativeLibraryLoaded.set(false)
+            Log.w(VOICE_ENGINE_TAG, "Failed to preload sherpa-onnx JNI library", t)
+        }
+    }
+
     fun create(context: Context, spec: VoiceModelSpec): VoiceEngine {
         val dir = VoiceModelManager.modelDir(context, spec)
         val tokens = File(dir, "tokens.txt").absolutePath
@@ -199,7 +227,7 @@ object VoiceEngineFactory {
                     decodingMethod = "greedy_search"
                 )
                 val recognizer = OnlineRecognizer(config = config)
-                StreamingVoiceEngine(recognizer, recognizer.createStream())
+                StreamingVoiceEngine(recognizer)
             }
         }
     }
