@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_settings">搜索设置</string>
+    <string name="search_settings_hint">搜索设置</string>
+    <string name="search_settings_empty">输入关键词搜索设置</string>
+    <string name="search_settings_no_results">没有找到匹配的设置项</string>
+    <string name="search_settings_root_category">设置</string>
+</resources>
