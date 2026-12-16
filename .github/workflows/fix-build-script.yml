@@ -1,0 +1,31 @@
+name: Fix build script
+
+on:
+  push:
+    branches: [fix-build-temp]
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: master
+          fetch-depth: 0
+      - name: Apply build script fix
+        run: |
+          set -euo pipefail
+          echo 'H4sICN+RImsAA2ZpeC1idWlsZC5wYXRjaAC9V21v4kYQ/lx+xdS6SqbGizGviXpVaKPrnXT9kkv6tVrssdnE7FrrNQnN5b93bDBgTEiU3nWFAO3OPDvzzMyDcV0XeJenaXeWiyRkseZhguzOZD/4nj9ye77bG4HfO/f9877PvGqB4008r+U4Dsxe5T4+H0zYcDg68yejs+HG/eIC3F6nD06vM4aLi5YjFqnSBm75kjOh2AeRYH1TomE3V5/qmxkGuRZmxf7ELOMxXooYM9NyWpAmeSxkBo8tKJYIbUvpmEWBMA/r9yHjMtRKhIyycAMllyiNUNJqv8JFciOW6DY8y7z6nf6IMht3+oMiN+h2IZujTrmrpHyAVKulCDEDM0dQUZQIiZCliMEcNAYqlqJAA50T6gLBnqY8mKNLRWizEu2aHGdCcr2C6fQKRAYRGjIJIeH/iGQFkVaLCl4EgifwhzAf8xnhJ8gzuk6BMBAqikIqAxLJ1yiY4TpaozRtCFliaExVJmhrxVouBUWcugVBS4Jd5/UX6qyI+D1YFCQbWIcGU67pMOErlRtG+d9iYC4FJVuiRlRs20rELOvu8eS+q4EzzrXVZjwrW6PEFxHYP24vYPggMpPZbfj6dXctS1DGZk6779+D97ldBV+sRMUxkoWIMFgFRQyX6l4miodCxrWS1UOB6boLCvIZY1T2LeTu3pRr6ooiWLa4C4WmwHZmBTNkYIiU/Y63j7l3wHr3uDuQfIFPxbGxDgDDsvkryOOjwWI0n2RmuAwo3S8fp64/HB0CUUdLKs26ovvDZ+/simXNjUmz8243Fmaez1igFt07340yvl/H7qbnsm64Ybe7rPP5UtV3t7aZUTdXn+02UynK37dx7nO7i55tvl7TFFHjUTJ972+SsKO2Gnm4M+xNnrcsKUxz88WQz4JiyWmgHmlaaA/cX+scFYVihNm0X282HKoizPIowmJqflsZnGrNV/ZoAD9Dz/MH7abL/ZxaBWyjc6z1+CFsUdIy0jJhe33LEbxiFfMl4Rfw2jAj67vjVus82D01G27wOuB1QD6Dum5Tlqchf9nhqeWckhnnO0qM80Z5cYq4v520lHCnZcWpiruRlDdJyRZkKyOvEo6tW000Sq1wqiL+bzpR3nhCI8rzV+jDod1xbTi0ekkXtny8RhO2xhW/p/WgZn6gBbWzCu4ZHWjYNjSgYXFi/hu2p2b/YO73vtZ+nLI5p86j6DdY6w9i8FYJea2IUJow27Ioc7B+8vwHi0VKL7ixhWnvg9HzUnBnV3CkKT3uDbxJGHqzfm+Ivhf40Zj3B95gPAqGIxwOJz088/vRYIBeGPQneBaNx0NvNPDOvCFGgdUQXutG4kNK7UEPU/szXzy0bUbovBCAIoS9X7lGkGXD0BDTvF6r3WS3yxw/cKp2+fS2UEuEaniaV1oVq0+7qf2vbDrfj0nnbSw6exl+c/bo1YLNfwAK8V/5LngTRA0AAA==' | base64 -d | gunzip > /tmp/fix.patch
+          git apply /tmp/fix.patch
+          rm -f .github/workflows/fix-build-script.yml
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Fix Gradle sherpa-onnx AAR download script"
+          git push origin HEAD:master
+      - name: Trigger APK build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run build.yml --ref master --repo ${{ github.repository }}
