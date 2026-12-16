@@ -102,6 +102,11 @@ class MainFragment : PaddingPreferenceFragment() {
                     SettingsRoute.VirtualKeyboard
                 )
                 addDestinationPreference(
+                    R.string.voice_models,
+                    R.drawable.ic_baseline_keyboard_voice_24,
+                    SettingsRoute.VoiceModels
+                )
+                addDestinationPreference(
                     R.string.candidates_window,
                     R.drawable.ic_baseline_list_alt_24,
                     SettingsRoute.CandidatesWindow

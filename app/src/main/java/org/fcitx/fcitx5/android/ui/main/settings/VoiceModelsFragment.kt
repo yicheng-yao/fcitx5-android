@@ -180,9 +180,11 @@ class VoiceModelsFragment : Fragment() {
             ).apply { bottomMargin = dp(ctx, 12) }
         }
 
-        card.addView(textView(ctx, getString(spec.nameRes), 17f, bold = true))
         card.addView(
-            textView(ctx, getString(spec.descriptionRes), 14f).apply {
+            textView(ctx, getString(spec.nameRes), 17f, bold = true, color = cardPrimaryColor())
+        )
+        card.addView(
+            textView(ctx, getString(spec.descriptionRes), 14f, color = cardPrimaryColor()).apply {
                 setLineSpacing(0f, 1.15f)
                 setPadding(0, dp(ctx, 6), 0, 0)
             }
@@ -196,7 +198,7 @@ class VoiceModelsFragment : Fragment() {
                     formatBytes(spec.installedSizeBytes)
                 ),
                 13f,
-                color = secondaryColor(ctx)
+                color = cardSecondaryColor()
             ).apply { setPadding(0, dp(ctx, 8), 0, 0) }
         )
         card.addView(
@@ -204,11 +206,12 @@ class VoiceModelsFragment : Fragment() {
                 ctx,
                 getString(R.string.voice_models_accuracy, getString(spec.accuracyRes)),
                 13f,
-                bold = true
+                bold = true,
+                color = cardPrimaryColor()
             ).apply { setPadding(0, dp(ctx, 6), 0, 0) }
         )
         card.addView(
-            textView(ctx, getString(spec.accuracyDetailRes), 13f, color = secondaryColor(ctx)).apply {
+            textView(ctx, getString(spec.accuracyDetailRes), 13f, color = cardSecondaryColor()).apply {
                 setLineSpacing(0f, 1.15f)
                 setPadding(0, dp(ctx, 2), 0, 0)
             }
@@ -349,6 +352,12 @@ class VoiceModelsFragment : Fragment() {
 
     private fun secondaryColor(ctx: Context): Int =
         colorAttr(ctx, android.R.attr.textColorSecondary, 0x99000000.toInt())
+
+    // Model cards intentionally use a white background in both light and dark themes,
+    // so their text colors are fixed dark instead of following the theme.
+    private fun cardPrimaryColor(): Int = 0xDE000000.toInt()
+
+    private fun cardSecondaryColor(): Int = 0x99000000.toInt()
 
     private fun accentColor(ctx: Context): Int =
         colorAttr(ctx, android.R.attr.colorAccent, 0xFF1976D2.toInt())
