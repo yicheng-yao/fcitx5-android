@@ -34,6 +34,8 @@ import org.fcitx.fcitx5.android.input.keyboard.KeyAction.ShowInputMethodPickerAc
 import org.fcitx.fcitx5.android.input.keyboard.KeyAction.SpaceLongPressAction
 import org.fcitx.fcitx5.android.input.keyboard.KeyAction.SymAction
 import org.fcitx.fcitx5.android.input.keyboard.KeyAction.UnicodeAction
+import org.fcitx.fcitx5.android.input.keyboard.KeyAction.VoiceEndAction
+import org.fcitx.fcitx5.android.input.keyboard.KeyAction.VoiceSwipeAction
 import org.fcitx.fcitx5.android.input.picker.PickerWindow
 import org.fcitx.fcitx5.android.input.wm.InputWindowManager
 import org.fcitx.fcitx5.android.utils.switchToNextIME
@@ -192,6 +194,16 @@ class CommonKeyActionListener :
                                 service.startVoiceInput()
                             }
                         }
+                    }
+                }
+                is VoiceSwipeAction -> {
+                    ContextCompat.getMainExecutor(service).execute {
+                        service.voiceGestureMove(action.distanceY)
+                    }
+                }
+                is VoiceEndAction -> {
+                    ContextCompat.getMainExecutor(service).execute {
+                        service.voiceGestureEnd(action.cancelled)
                     }
                 }
                 else -> {}

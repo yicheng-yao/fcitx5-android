@@ -405,6 +405,9 @@
     <string name="voice_model_streaming_zipformer_desc">真正的流式识别，说话时实时显示文字。安装体积最小、延迟最低；准确度低于离线模型，中英夹杂场景更明显。</string>
     <string name="voice_model_streaming_zipformer_accuracy">中（本列表内相对；流式）</string>
     <string name="voice_model_streaming_zipformer_accuracy_detail">适合短句实时预览，下载体积较小；想要更好的流式体验可换 X-ASR 160ms，更看重整句准确度建议选 SenseVoice。</string>
+    <string name="voice_space_preparing">语音准备中…</string>
+    <string name="voice_space_listening">正在聆听… 上滑取消</string>
+    <string name="voice_space_recognizing">正在识别…</string>
     <string name="voice_input_title">语音输入</string>
     <string name="voice_input_listening">正在聆听，说完后点击「完成」</string>
     <string name="voice_input_loading">正在加载模型…</string>

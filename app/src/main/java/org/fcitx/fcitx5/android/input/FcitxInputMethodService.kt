@@ -126,6 +126,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     private val composing = CursorRange()
     private var composingText = FormattedText.Empty
+    private var voiceComposingActive = false
 
     private fun resetComposingState() {
         composing.clear()
@@ -426,6 +427,58 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     fun startVoiceInput() {
         inputView?.startVoiceInput()
+    }
+
+    fun voiceGestureMove(distanceY: Int) {
+        inputView?.voiceGestureMove(distanceY)
+    }
+
+    fun voiceGestureEnd(cancelled: Boolean) {
+        inputView?.voiceGestureEnd(cancelled)
+    }
+
+    /** Called on the main thread when the model is ready and recording starts. */
+    fun prepareVoiceInput() {
+        val ic = currentInputConnection ?: return
+        voiceComposingActive = false
+        if (composing.isNotEmpty()) {
+            resetComposingState()
+            ic.setComposingText("", 1)
+            postFcitxJob { reset() }
+        }
+    }
+
+    /** Show live streaming recognition text directly in the editor as composing text. */
+    fun updateVoiceComposing(text: String) {
+        val ic = currentInputConnection ?: return
+        if (text.isEmpty()) return
+        voiceComposingActive = true
+        ic.setComposingText(text, 1)
+    }
+
+    /** Commit the final recognition text, finishing any live composing text. */
+    fun commitVoiceComposing(text: String) {
+        val ic = currentInputConnection ?: return
+        if (voiceComposingActive) {
+            voiceComposingActive = false
+            ic.withBatchEdit {
+                setComposingText(text, 1)
+                finishComposingText()
+            }
+        } else {
+            commitText(text)
+        }
+    }
+
+    /** Remove live streaming text when voice input is cancelled. */
+    fun clearVoiceComposing() {
+        if (!voiceComposingActive) return
+        voiceComposingActive = false
+        val ic = currentInputConnection ?: return
+        ic.withBatchEdit {
+            setComposingText("", 1)
+            finishComposingText()
+        }
     }
 
     fun commitText(text: String, cursor: Int = -1) {
@@ -902,6 +955,10 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         }
         // skip selection range update, we only care about selection cursor (zero width) here
         if (newSelStart != newSelEnd) return
+        if (voiceComposingActive) {
+            // Streaming voice text owns the editor composing range; do not let fcitx reset it.
+            return
+        }
         // do reset if composing is empty && input panel is not empty
         if (composing.isEmpty()) {
             postFcitxJob {
@@ -947,6 +1004,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     // it's not possible to set cursor inside composing text
     private fun updateComposingText(text: FormattedText) {
         val ic = currentInputConnection ?: return
+        if (voiceComposingActive) return
         val lastSelection = selection.latest
         ic.beginBatchEdit()
         if (composingText.spanEquals(text)) {

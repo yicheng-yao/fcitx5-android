@@ -405,6 +405,9 @@
     <string name="voice_model_streaming_zipformer_desc">True streaming recognition with live text while speaking. Smallest installed size and lowest latency; accuracy is lower than the offline models, especially for mixed Chinese-English speech.</string>
     <string name="voice_model_streaming_zipformer_accuracy">Medium (relative; streaming)</string>
     <string name="voice_model_streaming_zipformer_accuracy_detail">Best for short phrases with a small download. Choose X-ASR 160ms for a better streaming experience, or SenseVoice when whole-sentence accuracy matters most.</string>
+    <string name="voice_space_preparing">Preparing…</string>
+    <string name="voice_space_listening">Listening… slide up</string>
+    <string name="voice_space_recognizing">Recognizing…</string>
     <string name="voice_input_title">Voice input</string>
     <string name="voice_input_listening">Listening… tap Done when finished</string>
     <string name="voice_input_loading">Loading model…</string>

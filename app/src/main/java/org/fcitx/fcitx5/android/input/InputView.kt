@@ -259,7 +259,9 @@ class InputView(
         addView(resizeHandle, FrameLayout.LayoutParams(floatingResizeHandleWidth, floatingHandleHeight))
     }
 
-    private val voiceInput = VoiceInputController(service, theme)
+    private val voiceInput = VoiceInputController(service) { indicator ->
+        keyboardWindow.setVoiceIndicator(indicator)
+    }
 
     private val moveHandleTouchListener = OnTouchListener { _, event ->
         if (!floatingMode) return@OnTouchListener false
@@ -435,11 +437,6 @@ class InputView(
             centerVertically()
             centerHorizontally()
         })
-        add(voiceInput.view, lParams(matchParent, matchParent) {
-            bottomOfParent()
-            centerHorizontally()
-        })
-
         keyboardPrefs.registerOnChangeListener(onKeyboardSizeChangeListener)
         advancedPrefs.registerOnChangeListener(onKeyboardSizeChangeListener)
     }
@@ -705,6 +702,14 @@ class InputView(
 
     fun cancelVoiceInput() {
         voiceInput.cancel()
+    }
+
+    fun voiceGestureMove(distanceY: Int) {
+        voiceInput.onGestureMove(distanceY)
+    }
+
+    fun voiceGestureEnd(cancelled: Boolean) {
+        voiceInput.onGestureEnd(cancelled)
     }
 
     fun updateSelection(start: Int, end: Int) {

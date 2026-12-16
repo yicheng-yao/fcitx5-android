@@ -19,6 +19,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.fcitx.fcitx5.android.data.InputFeedbacks
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
+import kotlin.math.roundToInt
 
 open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
 
@@ -34,7 +35,8 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
         val countX: Int,
         val countY: Int,
         val totalX: Int,
-        val totalY: Int
+        val totalY: Int,
+        val cancelled: Boolean = false
     )
 
     fun interface OnGestureListener {
@@ -54,6 +56,11 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
 
     @Volatile
     private var longPressTriggered = false
+    val longPressActive: Boolean
+        get() = longPressTriggered
+    var longPressTrackingEnabled = false
+    private var downX = 0f
+    private var downY = 0f
     var longPressEnabled = false
     private var longPressJob: Job? = null
 
@@ -123,16 +130,14 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
             repeatJob?.cancel()
             repeatJob = null
         }
-        if (swipeEnabled) {
-            if (swipeRepeatEnabled) {
-                swipeRepeatTriggered = false
-            }
-            swipeXUnconsumed = 0f
-            swipeYUnconsumed = 0f
-            swipeTotalX = 0
-            swipeTotalY = 0
-            gestureConsumed = false
+        if (swipeEnabled && swipeRepeatEnabled) {
+            swipeRepeatTriggered = false
         }
+        swipeXUnconsumed = 0f
+        swipeYUnconsumed = 0f
+        swipeTotalX = 0
+        swipeTotalY = 0
+        gestureConsumed = false
         // double tap state should be preserved on touch up
     }
 
@@ -155,6 +160,8 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
                 if (!isEnabled) return false
                 drawableHotspotChanged(x, y)
                 isPressed = true
+                downX = x
+                downY = y
                 InputFeedbacks.hapticFeedback(this)
                 InputFeedbacks.soundEffect(soundEffect)
                 dispatchGestureEvent(GestureType.Down, x, y)
@@ -189,6 +196,10 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
             }
             MotionEvent.ACTION_UP -> {
                 isPressed = false
+                if (longPressTriggered && longPressTrackingEnabled) {
+                    swipeTotalX = (event.x - downX).roundToInt()
+                    swipeTotalY = (event.y - downY).roundToInt()
+                }
                 InputFeedbacks.hapticFeedback(this, longPress = true, keyUp = true)
                 dispatchGestureEvent(GestureType.Up, event.x, event.y)
                 val shouldPerformClick = !(touchMovedOutside ||
@@ -231,6 +242,14 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
                         isPressed = false
                     }
                 }
+                if (longPressTriggered && longPressTrackingEnabled) {
+                    swipeTotalX = (x - downX).roundToInt()
+                    swipeTotalY = (y - downY).roundToInt()
+                    dispatchGestureEvent(GestureType.Move, x, y)
+                    swipeLastX = x
+                    swipeLastY = y
+                    return true
+                }
                 if (!swipeEnabled || longPressTriggered || repeatStarted) return true
                 val countX = consumeSwipe(x, SwipeAxis.X)
                 val countY = consumeSwipe(y, SwipeAxis.Y)
@@ -240,7 +259,11 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
                 return true
             }
             MotionEvent.ACTION_CANCEL -> {
-                dispatchGestureEvent(GestureType.Up, event.x, event.y)
+                if (longPressTriggered && longPressTrackingEnabled) {
+                    swipeTotalX = (event.x - downX).roundToInt()
+                    swipeTotalY = (event.y - downY).roundToInt()
+                }
+                dispatchGestureEvent(GestureType.Up, event.x, event.y, cancelled = true)
                 cancelGestures()
                 return true
             }
@@ -253,9 +276,13 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
         x: Float,
         y: Float,
         countX: Int = 0,
-        countY: Int = 0
+        countY: Int = 0,
+        cancelled: Boolean = false
     ) {
-        val event = Event(type, gestureConsumed, x, y, countX, countY, swipeTotalX, swipeTotalY)
+        val event = Event(
+            type, gestureConsumed, x, y, countX, countY,
+            swipeTotalX, swipeTotalY, cancelled
+        )
         val consumed = onGestureListener?.onGesture(this, event) ?: return
         if (consumed && !gestureConsumed) {
             gestureConsumed = true

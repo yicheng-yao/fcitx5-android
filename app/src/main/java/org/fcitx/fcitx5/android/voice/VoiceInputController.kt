@@ -6,22 +6,12 @@ package org.fcitx.fcitx5.android.voice
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.drawable.GradientDrawable
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
-import android.os.Handler
-import android.os.Looper
-import android.os.Parcelable
 import android.os.SystemClock
-import android.view.LayoutInflater
-import android.view.View
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.TextView
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -32,303 +22,147 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.fcitx.fcitx5.android.R
-import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.input.FcitxInputMethodService
-import org.fcitx.fcitx5.android.ui.main.MainActivity
-import org.fcitx.fcitx5.android.ui.main.settings.SettingsRoute
+import org.fcitx.fcitx5.android.utils.toast
+
+enum class VoiceInputIndicator {
+    Hidden, Preparing, Listening, Recognizing
+}
 
 class VoiceInputController(
     private val service: FcitxInputMethodService,
-    private val theme: Theme
+    private val setIndicator: (VoiceInputIndicator) -> Unit
 ) {
-    private enum class Phase { Hidden, Loading, Listening, Recognizing, Result, Error }
+    private class SessionState(val id: Long) {
+        @Volatile
+        var cancelRequested = false
 
-    private class SessionState {
         @Volatile
         var stopRequested = false
 
         @Volatile
-        var cancelRequested = false
+        var listening = false
     }
 
-    private val context: Context = service
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val mainHandler = Handler(Looper.getMainLooper())
-
-    val view: View = LayoutInflater.from(service).inflate(R.layout.view_voice_input_panel, null)
-    private val card = view.findViewById<LinearLayout>(R.id.voice_panel_card)
-    private val title = view.findViewById<TextView>(R.id.voice_panel_title)
-    private val status = view.findViewById<TextView>(R.id.voice_panel_status)
-    private val resultText = view.findViewById<TextView>(R.id.voice_panel_result)
-    private val primaryButton = view.findViewById<Button>(R.id.voice_panel_primary)
-    private val secondaryButton = view.findViewById<Button>(R.id.voice_panel_secondary)
-
-    private var phase = Phase.Hidden
-    private var job: Job? = null
-    private var currentModel: VoiceModelSpec? = null
     private var session: SessionState? = null
-
-    init {
-        setupColors()
-        // Consume touches outside the card so the keyboard below cannot be typed on accidentally.
-        view.setOnClickListener { }
-        card.setOnClickListener { }
-    }
-
-    private fun dp(value: Int): Int =
-        (value * context.resources.displayMetrics.density + 0.5f).toInt()
-
-    private fun rounded(color: Int, strokeColor: Int? = null): GradientDrawable =
-        GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(10).toFloat()
-            setColor(color)
-            if (strokeColor != null) setStroke(dp(1), strokeColor)
-        }
-
-    private fun setupColors() {
-        card.background = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(18).toFloat()
-            setColor(theme.keyBackgroundColor)
-            setStroke(dp(1), theme.dividerColor)
-        }
-        title.setTextColor(theme.keyTextColor)
-        status.setTextColor(theme.candidateCommentColor)
-        resultText.setTextColor(theme.keyTextColor)
-        resultText.background = rounded(theme.altKeyBackgroundColor)
-        styleButton(primaryButton, primary = true)
-        styleButton(secondaryButton, primary = false)
-    }
-
-    private fun styleButton(button: Button, primary: Boolean) {
-        button.background = if (primary) {
-            rounded(theme.genericActiveBackgroundColor)
-        } else {
-            rounded(theme.altKeyBackgroundColor, theme.dividerColor)
-        }
-        button.setTextColor(
-            if (primary) theme.genericActiveForegroundColor else theme.keyTextColor
-        )
-        button.isAllCaps = false
-        button.textSize = 14f
-        button.minWidth = 0
-        button.minimumWidth = 0
-        button.minHeight = 0
-        button.minimumHeight = 0
-        button.setPadding(dp(14), dp(8), dp(14), dp(8))
-        button.stateListAnimator = null
-    }
+    private var job: Job? = null
+    private var nextId = 0L
+    private val cancelThresholdPx =
+        64f * service.resources.displayMetrics.density
 
     private fun hasPermission(): Boolean =
-        ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+        ContextCompat.checkSelfPermission(service, Manifest.permission.RECORD_AUDIO) ==
                 PackageManager.PERMISSION_GRANTED
 
     fun start() {
-        if (phase != Phase.Hidden) return
-        val model = VoiceModelManager.activeModel(context)
+        if (session != null) return
+        val model = VoiceModelManager.activeModel(service)
         if (model == null) {
-            showNeedModel()
+            service.toast(R.string.voice_input_need_model)
             return
         }
         if (!hasPermission()) {
-            showNeedPermission()
+            runCatching {
+                service.startActivity(
+                    Intent(service, VoicePermissionActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                )
+            }.onFailure {
+                service.toast(R.string.voice_input_need_permission)
+            }
             return
         }
-        currentModel = model
-        beginListening(model)
+        val state = SessionState(++nextId)
+        session = state
+        setIndicator(VoiceInputIndicator.Preparing)
+        job = scope.launch {
+            try {
+                val text = withContext(Dispatchers.IO) {
+                    recordAndRecognize(model, state)
+                }
+                if (session !== state) return@launch
+                if (state.cancelRequested) {
+                    service.clearVoiceComposing()
+                    finishSession(state)
+                    return@launch
+                }
+                if (text.isBlank()) {
+                    service.clearVoiceComposing()
+                    if (state.listening) service.toast(R.string.voice_input_no_speech)
+                } else {
+                    service.commitVoiceComposing(text)
+                }
+                finishSession(state)
+            } catch (e: CancellationException) {
+                if (session === state) {
+                    service.clearVoiceComposing()
+                    finishSession(state)
+                }
+            } catch (e: Exception) {
+                if (session === state) {
+                    service.clearVoiceComposing()
+                    service.toast(e.message ?: service.getString(R.string.voice_input_error))
+                    finishSession(state)
+                }
+            }
+        }
+    }
+
+    /** Vertical finger movement while the voice long-press is active; negative means upward. */
+    fun onGestureMove(distanceY: Int) {
+        if (session != null && distanceY <= -cancelThresholdPx) {
+            cancelSession()
+        }
+    }
+
+    /** Finger released (or gesture cancelled by the system). */
+    fun onGestureEnd(cancelled: Boolean) {
+        val state = session ?: return
+        if (cancelled) {
+            cancelSession()
+            return
+        }
+        if (!state.listening) {
+            // Lifted before the model and recorder became ready: cancel without committing.
+            cancelSession()
+            return
+        }
+        if (!state.stopRequested) {
+            state.stopRequested = true
+            setIndicator(VoiceInputIndicator.Recognizing)
+        }
     }
 
     fun cancel() {
-        session?.let {
-            it.cancelRequested = true
-            it.stopRequested = true
-        }
-        job?.cancel()
-        job = null
-        hidePanel()
+        cancelSession()
     }
 
     fun release() {
-        session?.let {
-            it.cancelRequested = true
-            it.stopRequested = true
+        cancelSession()
+        scope.cancel()
+    }
+
+    private fun cancelSession() {
+        val state = session
+        if (state != null) {
+            state.cancelRequested = true
+            state.stopRequested = true
         }
         job?.cancel()
         job = null
         session = null
-        mainHandler.removeCallbacksAndMessages(null)
-        scope.cancel()
-        view.visibility = View.GONE
+        service.clearVoiceComposing()
+        setIndicator(VoiceInputIndicator.Hidden)
     }
 
-    private fun showPanel() {
-        view.visibility = View.VISIBLE
-    }
-
-    private fun hidePanel() {
-        phase = Phase.Hidden
+    private fun finishSession(state: SessionState) {
+        if (session !== state) return
+        state.cancelRequested = true
+        job = null
         session = null
-        view.visibility = View.GONE
-    }
-
-    private fun setButtons(
-        primaryText: Int,
-        primaryAction: () -> Unit,
-        secondaryText: Int,
-        secondaryAction: () -> Unit
-    ) {
-        primaryButton.isEnabled = true
-        primaryButton.alpha = 1f
-        primaryButton.setText(primaryText)
-        primaryButton.setOnClickListener { primaryAction() }
-        secondaryButton.isEnabled = true
-        secondaryButton.setText(secondaryText)
-        secondaryButton.setOnClickListener { secondaryAction() }
-    }
-
-    private fun showNeedModel() {
-        phase = Phase.Error
-        view.visibility = View.VISIBLE
-        title.setText(R.string.voice_input_title)
-        status.setText(R.string.voice_input_need_model)
-        resultText.visibility = View.GONE
-        setButtons(
-            R.string.voice_input_open_settings,
-            { openVoiceSettings() },
-            R.string.voice_input_cancel,
-            { hidePanel() }
-        )
-    }
-
-    private fun showNeedPermission() {
-        phase = Phase.Error
-        view.visibility = View.VISIBLE
-        title.setText(R.string.voice_input_title)
-        status.setText(R.string.voice_input_need_permission)
-        resultText.visibility = View.GONE
-        setButtons(
-            R.string.voice_input_grant,
-            { launchPermissionActivity() },
-            R.string.voice_input_cancel,
-            { hidePanel() }
-        )
-    }
-
-    private fun openVoiceSettings() {
-        hidePanel()
-        val intent = Intent(context, MainActivity::class.java).apply {
-            action = Intent.ACTION_RUN
-            putExtra(
-                MainActivity.EXTRA_SETTINGS_ROUTE,
-                SettingsRoute.VoiceModels as Parcelable
-            )
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        runCatching { context.startActivity(intent) }
-    }
-
-    private fun launchPermissionActivity() {
-        hidePanel()
-        val intent = Intent(context, VoicePermissionActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        runCatching { context.startActivity(intent) }
-    }
-
-    private fun beginListening(model: VoiceModelSpec) {
-        session?.let {
-            it.cancelRequested = true
-            it.stopRequested = true
-        }
-        job?.cancel()
-        val state = SessionState()
-        session = state
-        showPanel()
-        phase = Phase.Loading
-        title.setText(R.string.voice_input_title)
-        status.setText(R.string.voice_input_loading)
-        resultText.visibility = View.VISIBLE
-        resultText.setText(R.string.voice_input_placeholder)
-        primaryButton.isEnabled = true
-        primaryButton.alpha = 1f
-        primaryButton.setText(R.string.voice_input_done)
-        primaryButton.setOnClickListener {
-            if (phase == Phase.Loading || phase == Phase.Listening) {
-                state.stopRequested = true
-                showRecognizing()
-            }
-        }
-        secondaryButton.setText(R.string.voice_input_cancel)
-        secondaryButton.setOnClickListener { cancel() }
-
-        job = scope.launch {
-            val thisJob = coroutineContext[Job]
-            try {
-                val text = withContext(Dispatchers.IO) { recordAndRecognize(model, state) }
-                if (state.cancelRequested || job !== thisJob) return@launch
-                if (text.isBlank()) {
-                    showNoSpeech()
-                } else {
-                    showResult(text)
-                }
-            } catch (e: CancellationException) {
-                if (!state.cancelRequested && job === thisJob) showError(e)
-            } catch (e: Exception) {
-                if (!state.cancelRequested && job === thisJob) showError(e)
-            }
-        }
-    }
-
-    private fun showRecognizing() {
-        phase = Phase.Recognizing
-        status.setText(R.string.voice_input_recognizing)
-        primaryButton.isEnabled = false
-        primaryButton.alpha = 0.5f
-    }
-
-    private fun showNoSpeech() {
-        phase = Phase.Result
-        status.setText(R.string.voice_input_no_speech)
-        resultText.setText(R.string.voice_input_placeholder)
-        setButtons(
-            R.string.voice_input_retry,
-            { currentModel?.let { beginListening(it) } ?: hidePanel() },
-            R.string.voice_input_close,
-            { hidePanel() }
-        )
-    }
-
-    private fun showResult(text: String) {
-        phase = Phase.Result
-        status.setText(R.string.voice_input_result_ready)
-        resultText.text = text
-        setButtons(
-            R.string.voice_input_commit,
-            {
-                service.commitText(text)
-                hidePanel()
-            },
-            R.string.voice_input_cancel,
-            { hidePanel() }
-        )
-    }
-
-    private fun showError(e: Throwable) {
-        phase = Phase.Error
-        val detail = e.message?.takeIf { it.isNotBlank() }
-        status.text = if (detail != null) {
-            context.getString(R.string.voice_input_error) + ": " + detail
-        } else {
-            context.getString(R.string.voice_input_error)
-        }
-        resultText.setText(R.string.voice_input_placeholder)
-        setButtons(
-            R.string.voice_input_retry,
-            { currentModel?.let { beginListening(it) } ?: hidePanel() },
-            R.string.voice_input_close,
-            { hidePanel() }
-        )
+        setIndicator(VoiceInputIndicator.Hidden)
     }
 
     @SuppressLint("MissingPermission")
@@ -365,11 +199,24 @@ class VoiceInputController(
         throw IllegalStateException(lastError?.message ?: "AudioRecord initialization failed")
     }
 
-    private fun recordAndRecognize(model: VoiceModelSpec, state: SessionState): String {
+    private fun stopRecord(record: AudioRecord) {
+        runCatching {
+            if (record.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
+                record.stop()
+            }
+        }
+        runCatching { record.release() }
+    }
+
+    private suspend fun recordAndRecognize(
+        model: VoiceModelSpec,
+        state: SessionState
+    ): String {
         var engine: VoiceEngine? = null
         var record: AudioRecord? = null
         try {
-            val voiceEngine = VoiceEngineFactory.create(context, model)
+            // This can take a moment for larger models; the space bar shows a waiting state.
+            val voiceEngine = VoiceEngineFactory.create(service, model)
             engine = voiceEngine
             if (state.cancelRequested || state.stopRequested) return ""
 
@@ -377,7 +224,7 @@ class VoiceInputController(
                 createAudioRecord()
             } catch (e: Exception) {
                 throw IllegalStateException(
-                    context.getString(
+                    service.getString(
                         R.string.voice_input_start_failed,
                         e.message ?: e.javaClass.simpleName
                     )
@@ -388,7 +235,7 @@ class VoiceInputController(
                 audioRecord.startRecording()
             } catch (e: Exception) {
                 throw IllegalStateException(
-                    context.getString(
+                    service.getString(
                         R.string.voice_input_start_failed,
                         e.message ?: e.javaClass.simpleName
                     )
@@ -396,24 +243,28 @@ class VoiceInputController(
             }
             if (audioRecord.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
                 throw IllegalStateException(
-                    context.getString(
-                        R.string.voice_input_start_failed,
-                        "recording state"
-                    )
+                    service.getString(R.string.voice_input_start_failed, "recording state")
                 )
             }
-            mainHandler.post {
-                if (!state.cancelRequested && session === state && phase == Phase.Loading) {
-                    phase = Phase.Listening
-                    status.setText(R.string.voice_input_listening)
+
+            withContext(Dispatchers.Main.immediate) {
+                if (state.cancelRequested || state.stopRequested || session !== state) {
+                    state.cancelRequested = true
+                } else {
+                    state.listening = true
+                    setIndicator(VoiceInputIndicator.Listening)
+                    service.prepareVoiceInput()
                 }
             }
+            if (state.cancelRequested || state.stopRequested) return ""
 
             val maxSamples = VOICE_SAMPLE_RATE * MAX_RECORD_SECONDS
             val all = FloatArray(maxSamples)
             var total = 0
             val pcm = ShortArray(800)
+            var lastPartial = ""
             var lastPartialAt = 0L
+
             while (!state.stopRequested && !state.cancelRequested && total < maxSamples) {
                 val n = audioRecord.read(pcm, 0, minOf(pcm.size, maxSamples - total))
                 if (n < 0) break
@@ -421,42 +272,38 @@ class VoiceInputController(
                 val chunk = FloatArray(n) { i -> pcm[i] / 32768.0f }
                 System.arraycopy(chunk, 0, all, total, n)
                 total += n
-                val partial = voiceEngine.acceptChunk(chunk)
-                if (!partial.isNullOrEmpty()) {
+                val partial = voiceEngine.acceptChunk(chunk)?.trim()
+                if (!partial.isNullOrEmpty() && partial != lastPartial) {
                     val now = SystemClock.uptimeMillis()
-                    if (now - lastPartialAt >= 120L) {
+                    if (now - lastPartialAt >= 90L) {
+                        lastPartial = partial
                         lastPartialAt = now
-                        mainHandler.post {
-                            if (!state.cancelRequested && session === state &&
-                                (phase == Phase.Listening || phase == Phase.Loading)
+                        withContext(Dispatchers.Main.immediate) {
+                            if (!state.cancelRequested && !state.stopRequested &&
+                                session === state && state.listening
                             ) {
-                                resultText.text = partial
+                                service.updateVoiceComposing(partial)
                             }
                         }
                     }
                 }
             }
 
-            runCatching {
-                if (audioRecord.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
-                    audioRecord.stop()
-                }
-            }
-            runCatching { audioRecord.release() }
+            stopRecord(audioRecord)
             record = null
             if (state.cancelRequested) return ""
             if (total < VOICE_SAMPLE_RATE / 5) {
-                throw IllegalStateException(context.getString(R.string.voice_input_too_short))
+                throw IllegalStateException(service.getString(R.string.voice_input_too_short))
+            }
+            withContext(Dispatchers.Main.immediate) {
+                if (!state.cancelRequested && session === state) {
+                    setIndicator(VoiceInputIndicator.Recognizing)
+                }
             }
             val samples = all.copyOf(total)
             return voiceEngine.finish(samples).trim()
         } finally {
-            record?.let { r ->
-                runCatching {
-                    if (r.recordingState == AudioRecord.RECORDSTATE_RECORDING) r.stop()
-                }
-                runCatching { r.release() }
-            }
+            record?.let(::stopRecord)
             engine?.let { e -> runCatching { e.close() } }
         }
     }

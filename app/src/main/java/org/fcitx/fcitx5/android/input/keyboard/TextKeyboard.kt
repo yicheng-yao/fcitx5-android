@@ -19,6 +19,7 @@ import org.fcitx.fcitx5.android.data.prefs.ManagedPreference
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
 import org.fcitx.fcitx5.android.data.theme.ThemePrefs.SpaceLabelFont
+import org.fcitx.fcitx5.android.voice.VoiceInputIndicator
 import org.fcitx.fcitx5.android.input.popup.PopupAction
 import splitties.views.imageResource
 
@@ -190,14 +191,33 @@ class TextKeyboard(
         updatePunctuationKeys()
     }
 
+    private var baseSpaceLabel: CharSequence = ""
+    private var voiceIndicator = VoiceInputIndicator.Hidden
+
     override fun onInputMethodUpdate(ime: InputMethodEntry) {
-        space.mainText.text = buildString {
+        baseSpaceLabel = buildString {
             append(spaceLabelName(ime))
             ime.subMode.run { label.ifEmpty { name.ifEmpty { null } } }?.let { append(" ($it)") }
         }
-        space.mainText.typeface = spaceLabelTypeface()
+        applySpaceLabel()
         if (capsState != CapsState.None) {
             switchCapsState()
+        }
+    }
+
+    fun setVoiceIndicator(state: VoiceInputIndicator) {
+        if (voiceIndicator == state) return
+        voiceIndicator = state
+        applySpaceLabel()
+    }
+
+    private fun applySpaceLabel() {
+        space.mainText.typeface = spaceLabelTypeface()
+        space.mainText.text = when (voiceIndicator) {
+            VoiceInputIndicator.Hidden -> baseSpaceLabel
+            VoiceInputIndicator.Preparing -> context.getString(R.string.voice_space_preparing)
+            VoiceInputIndicator.Listening -> context.getString(R.string.voice_space_listening)
+            VoiceInputIndicator.Recognizing -> context.getString(R.string.voice_space_recognizing)
         }
     }
 

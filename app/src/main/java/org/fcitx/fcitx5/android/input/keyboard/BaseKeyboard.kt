@@ -157,7 +157,8 @@ abstract class BaseKeyboard(
                 swipeRepeatEnabled = true
                 swipeThresholdX = selectionSwipeThreshold
                 swipeThresholdY = disabledSwipeThreshold
-                onGestureListener = OnGestureListener { view, event ->
+                longPressTrackingEnabled = true
+                val spaceSwipeListener = OnGestureListener { view, event ->
                     when (event.type) {
                         GestureType.Move -> when (val count = event.countX) {
                             0 -> false
@@ -173,6 +174,23 @@ abstract class BaseKeyboard(
                             }
                         }
                         else -> false
+                    }
+                }
+                onGestureListener = OnGestureListener { view, event ->
+                    if ((view as KeyView).longPressActive) {
+                        when (event.type) {
+                            GestureType.Move -> {
+                                onAction(KeyAction.VoiceSwipeAction(event.totalY))
+                                true
+                            }
+                            GestureType.Up -> {
+                                onAction(KeyAction.VoiceEndAction(event.cancelled))
+                                true
+                            }
+                            else -> false
+                        }
+                    } else {
+                        spaceSwipeListener.onGesture(view, event)
                     }
                 }
             } else if (def is BackspaceKey) {
