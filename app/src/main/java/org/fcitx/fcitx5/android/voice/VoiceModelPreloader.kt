@@ -21,15 +21,16 @@ class VoiceEngineLease internal constructor(
 )
 
 /**
- * Keeps voice preparation cheap without keeping a recognizer resident by default:
- * - Optionally warms the OS page cache for the active model files (small temporary buffer only).
- * - Optionally keeps one preloaded recognizer while the keyboard is visible, releasing it on
- *   keyboard hide, model/settings change, low memory, or after 60 seconds idle.
+ * Speeds up voice preparation without keeping a recognizer resident on every keyboard open:
+ * - Asks the kernel to read the active model files into the reclaimable page cache as soon as
+ *   the keyboard is shown. No model bytes are kept in the app heap.
+ * - Optionally preloads one recognizer immediately while the keyboard is visible (release on
+ *   keyboard hide, model/settings change, low memory, or 60 seconds idle).
+ * - Without the preload option, an engine created by a voice session is still reused briefly
+ *   during the current keyboard session, so only the first session pays the initialization cost.
  */
 object VoiceModelPreloader {
     private const val TAG = "VoiceModelPreloader"
-    private const val PAGE_CACHE_DELAY_MS = 1200L
-    private const val ENGINE_PRELOAD_DELAY_MS = 700L
     private const val IDLE_RELEASE_MS = 60_000L
     private const val PAGE_BUFFER_SIZE = 64 * 1024
 
@@ -56,7 +57,6 @@ object VoiceModelPreloader {
     private var preloadPending = false
     private var pageWarmThread: Thread? = null
 
-    private val pageWarmRunnable = Runnable { startPageCacheWarmup() }
     private val enginePreloadRunnable = Runnable { startEnginePreload() }
     private val idleReleaseRunnable = Runnable { releaseIdleEngine() }
 
@@ -65,23 +65,28 @@ object VoiceModelPreloader {
     }
 
     fun onKeyboardShown(context: Context) {
-        synchronized(lock) {
+        val newlyVisible = synchronized(lock) {
             appContext = context.applicationContext
+            val wasVisible = keyboardVisible
             keyboardVisible = true
+            !wasVisible
         }
         VoiceEngineFactory.preloadNativeLibrary()
-        schedulePreparations()
+        if (newlyVisible) {
+            startPageCacheWarmup()
+        }
+        scheduleEnginePreload()
     }
 
     fun onKeyboardHidden() {
         synchronized(lock) { keyboardVisible = false }
-        cancelScheduledWork()
+        mainHandler.removeCallbacks(enginePreloadRunnable)
         stopPageCacheWarmup()
         clearEngineCache()
     }
 
     fun onTrimMemory() {
-        cancelScheduledWork()
+        mainHandler.removeCallbacks(enginePreloadRunnable)
         stopPageCacheWarmup()
         clearEngineCache()
     }
@@ -91,21 +96,19 @@ object VoiceModelPreloader {
             appContext = context.applicationContext
             keyboardVisible
         }
-        cancelScheduledWork()
+        mainHandler.removeCallbacks(enginePreloadRunnable)
         stopPageCacheWarmup()
         clearEngineCache()
-        if (visible) schedulePreparations()
+        if (visible) {
+            startPageCacheWarmup()
+            scheduleEnginePreload()
+        }
     }
 
     fun acquire(context: Context, spec: VoiceModelSpec): VoiceEngineLease {
         val ctx = context.applicationContext
         synchronized(lock) { appContext = ctx }
-        stopPageCacheWarmup()
         mainHandler.removeCallbacks(enginePreloadRunnable)
-        if (!isPreloadEnabled()) {
-            clearEngineCache()
-            return VoiceEngineLease(VoiceEngineFactory.create(ctx, spec), pooled = false)
-        }
         val future = executor.submit<VoiceEngineLease> { acquireOrCreate(ctx, spec) }
         return try {
             future.get()
@@ -136,9 +139,7 @@ object VoiceModelPreloader {
                 closeNow = true
             } else {
                 c.inUse = false
-                if (c.discardAfterUse || !keyboardVisible ||
-                    !isPreloadEnabled() || !isVoiceEnabled()
-                ) {
+                if (c.discardAfterUse || !keyboardVisible || !isVoiceEnabled()) {
                     cached = null
                     closeNow = true
                 } else {
@@ -183,7 +184,7 @@ object VoiceModelPreloader {
         var stored = false
         synchronized(lock) {
             if (startGeneration == generation && keyboardVisible &&
-                isPreloadEnabled() && isVoiceEnabled() && cached == null
+                isVoiceEnabled() && cached == null
             ) {
                 cached = CachedEngine(spec.id, engine, inUse = true)
                 stored = true
@@ -193,20 +194,10 @@ object VoiceModelPreloader {
         return VoiceEngineLease(engine, pooled = stored)
     }
 
-    private fun schedulePreparations() {
-        val visible = synchronized(lock) { keyboardVisible }
-        if (!visible || !isVoiceEnabled()) return
-        mainHandler.removeCallbacks(pageWarmRunnable)
-        mainHandler.postDelayed(pageWarmRunnable, PAGE_CACHE_DELAY_MS)
-        if (isPreloadEnabled()) {
-            mainHandler.removeCallbacks(enginePreloadRunnable)
-            mainHandler.postDelayed(enginePreloadRunnable, ENGINE_PRELOAD_DELAY_MS)
-        }
-    }
-
-    private fun cancelScheduledWork() {
-        mainHandler.removeCallbacks(pageWarmRunnable)
+    private fun scheduleEnginePreload() {
+        if (!isPreloadEnabled()) return
         mainHandler.removeCallbacks(enginePreloadRunnable)
+        mainHandler.post(enginePreloadRunnable)
     }
 
     private fun startPageCacheWarmup() {
@@ -222,14 +213,22 @@ object VoiceModelPreloader {
             val buffer = ByteArray(PAGE_BUFFER_SIZE)
             for (file in files) {
                 if (Thread.currentThread().isInterrupted) return@Thread
+                var advised = false
                 try {
-                    FileInputStream(file).use { input ->
-                        while (!Thread.currentThread().isInterrupted) {
-                            if (input.read(buffer) <= 0) break
+                    advised = VoicePageCache.fadviseWillNeed(file.absolutePath)
+                } catch (_: Throwable) {
+                    // Fall back to regular buffered reads below.
+                }
+                if (!advised) {
+                    try {
+                        FileInputStream(file).use { input ->
+                            while (!Thread.currentThread().isInterrupted) {
+                                if (input.read(buffer) <= 0) break
+                            }
                         }
+                    } catch (_: Exception) {
+                        // Best-effort page-cache warmup only.
                     }
-                } catch (_: Exception) {
-                    // Best-effort page-cache warmup only.
                 }
             }
         }, "voice-page-prewarm").apply {
@@ -241,7 +240,6 @@ object VoiceModelPreloader {
     }
 
     private fun stopPageCacheWarmup() {
-        mainHandler.removeCallbacks(pageWarmRunnable)
         var thread: Thread? = null
         synchronized(lock) {
             thread = pageWarmThread
@@ -283,7 +281,7 @@ object VoiceModelPreloader {
                 }
             }
             if (abort) {
-                if (retry) mainHandler.post { startEnginePreload() }
+                if (retry) mainHandler.post { scheduleEnginePreload() }
                 return@execute
             }
             var engine: VoiceEngine? = null
@@ -318,7 +316,7 @@ object VoiceModelPreloader {
             if (!stored) engine?.let(::closeQuietly)
             oldEngine?.let(::closeQuietly)
             if (stored) mainHandler.post { scheduleIdleRelease() }
-            if (needRetry) mainHandler.post { startEnginePreload() }
+            if (needRetry) mainHandler.post { scheduleEnginePreload() }
         }
     }
 

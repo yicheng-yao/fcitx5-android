@@ -4,7 +4,9 @@
  */
 #include <jni.h>
 
+#include <fcntl.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 #include <memory>
 #include <future>
@@ -1287,6 +1289,23 @@ Java_org_fcitx_fcitx5_android_utils_Ini_writeAsIni(JNIEnv *env, jclass clazz, js
     auto config = jobjectToRawConfig(env, value);
     fcitx::writeAsIni(config, fp);
     std::fclose(fp);
+}
+
+extern "C"
+JNIEXPORT jboolean JNICALL
+Java_org_fcitx_fcitx5_android_voice_VoicePageCache_fadviseWillNeed(JNIEnv *env, jobject thiz, jstring path) {
+    const char *p = env->GetStringUTFChars(path, nullptr);
+    if (!p) {
+        return JNI_FALSE;
+    }
+    int fd = open(p, O_RDONLY);
+    env->ReleaseStringUTFChars(path, p);
+    if (fd < 0) {
+        return JNI_FALSE;
+    }
+    int ret = posix_fadvise(fd, 0, 0, POSIX_FADV_WILLNEED);
+    close(fd);
+    return ret == 0 ? JNI_TRUE : JNI_FALSE;
 }
 
 #pragma GCC diagnostic pop

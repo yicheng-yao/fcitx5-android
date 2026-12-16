@@ -857,6 +857,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         } else null
         if (virtualKeyboard) {
             defaultInputMethodHandledForCurrentWindow = true
+            VoiceModelPreloader.onKeyboardShown(this)
         }
         postFcitxJob {
             focus(true)
@@ -868,7 +869,6 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             // because onStartInputView will always be called after onStartInput,
             // editorInfo and capFlags should be up-to-date
             inputView?.startInput(info, capabilityFlags, restarting)
-            VoiceModelPreloader.onKeyboardShown(this)
         } else {
             VoiceModelPreloader.onKeyboardHidden()
             if (currentInputConnection?.monitorCursorAnchor() != true) {
