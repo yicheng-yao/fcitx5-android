@@ -1,0 +1,17 @@
+name: Trigger build
+
+on:
+  push:
+    branches: [trigger-build-temp]
+
+permissions:
+  actions: write
+
+jobs:
+  trigger:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Trigger APK build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run build.yml --ref master --repo ${{ github.repository }}
