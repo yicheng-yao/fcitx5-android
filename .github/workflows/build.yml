@@ -1,3 +1,4 @@
+# 构建加速：ccache + Gradle build cache + 按需拉取子模块
 name: Build APK
 
 on:
