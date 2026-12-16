@@ -51,7 +51,9 @@ open class HorizontalCandidateViewAdapter(val theme: Theme) :
             minimumWidth = dp(40)
             val spacing = ThemeManager.prefs.candidateItemSpacing.getValue()
             setPaddingDp(spacing, 0, spacing, 0)
-            layoutParams = FlexboxLayoutManager.LayoutParams(wrapContent, matchParent)
+            layoutParams = FlexboxLayoutManager.LayoutParams(wrapContent, matchParent).apply {
+                flexShrink = 0f
+            }
         }
         return CandidateViewHolder(ui)
     }
