@@ -600,13 +600,29 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     private var inputViewLocation = intArrayOf(0, 0)
 
+    fun requestInputInsetsUpdate() {
+        if (::decorView.isInitialized) {
+            decorView.requestLayout()
+        }
+    }
+
     override fun onComputeInsets(outInsets: Insets) {
         if (inputDeviceMgr.isVirtualKeyboard) {
-            inputView?.keyboardView?.getLocationInWindow(inputViewLocation)
-            outInsets.apply {
-                contentTopInsets = inputViewLocation[1]
-                visibleTopInsets = inputViewLocation[1]
-                touchableInsets = Insets.TOUCHABLE_INSETS_VISIBLE
+            if (inputView?.fillFloatingTouchableRegion(outInsets.touchableRegion) == true) {
+                // Floating keyboard does not resize or pan the app content
+                val h = decorView.height
+                outInsets.apply {
+                    contentTopInsets = h
+                    visibleTopInsets = h
+                    touchableInsets = Insets.TOUCHABLE_INSETS_REGION
+                }
+            } else {
+                inputView?.keyboardView?.getLocationInWindow(inputViewLocation)
+                outInsets.apply {
+                    contentTopInsets = inputViewLocation[1]
+                    visibleTopInsets = inputViewLocation[1]
+                    touchableInsets = Insets.TOUCHABLE_INSETS_VISIBLE
+                }
             }
         } else {
             val n = decorView.findViewById<View>(android.R.id.navigationBarBackground)?.height ?: 0
