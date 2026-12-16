@@ -11,7 +11,10 @@ import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.os.Build
 import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -19,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.fcitx.fcitx5.android.R
@@ -43,11 +47,15 @@ class VoiceInputController(
 
         @Volatile
         var listening = false
+
+        @Volatile
+        var releaseHandled = false
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var session: SessionState? = null
     private var job: Job? = null
+    private var stopJob: Job? = null
     private var nextId = 0L
     private val cancelThresholdPx =
         64f * service.resources.displayMetrics.density
@@ -134,9 +142,23 @@ class VoiceInputController(
             cancelSession()
             return
         }
-        if (!state.stopRequested) {
+        if (state.releaseHandled) return
+        state.releaseHandled = true
+        // Leave the candidate-bar animation immediately; any trailing delay records silently.
+        setIndicator(VoiceInputIndicator.Recognizing)
+        val delayMs = AppPrefs.getInstance().internal.voiceInputEndDelayMs.getValue()
+            .coerceIn(0, 5000)
+        if (delayMs <= 0) {
             state.stopRequested = true
-            setIndicator(VoiceInputIndicator.Recognizing)
+        } else {
+            stopJob?.cancel()
+            stopJob = scope.launch {
+                delay(delayMs.toLong())
+                if (session === state && !state.cancelRequested) {
+                    state.stopRequested = true
+                }
+                stopJob = null
+            }
         }
     }
 
@@ -157,6 +179,8 @@ class VoiceInputController(
         }
         job?.cancel()
         job = null
+        stopJob?.cancel()
+        stopJob = null
         session = null
         service.clearVoiceComposing()
         setIndicator(VoiceInputIndicator.Hidden)
@@ -166,6 +190,8 @@ class VoiceInputController(
         if (session !== state) return
         state.cancelRequested = true
         job = null
+        stopJob?.cancel()
+        stopJob = null
         session = null
         setIndicator(VoiceInputIndicator.Hidden)
     }
@@ -202,6 +228,21 @@ class VoiceInputController(
             }
         }
         throw IllegalStateException(lastError?.message ?: "AudioRecord initialization failed")
+    }
+
+    private fun vibrateVoiceReady() {
+        val vibrator = service.getSystemService(Vibrator::class.java) ?: return
+        if (!vibrator.hasVibrator()) return
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vibrator.vibrate(
+                    VibrationEffect.createOneShot(35L, VibrationEffect.DEFAULT_AMPLITUDE)
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(35L)
+            }
+        }
     }
 
     private fun stopRecord(record: AudioRecord) {
@@ -258,6 +299,7 @@ class VoiceInputController(
                 } else {
                     state.listening = true
                     setIndicator(VoiceInputIndicator.Listening)
+                    vibrateVoiceReady()
                     service.prepareVoiceInput()
                 }
             }

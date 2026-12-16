@@ -51,6 +51,7 @@ import org.fcitx.fcitx5.android.input.wm.InputWindowManager
 import org.fcitx.fcitx5.android.utils.unset
 import org.fcitx.fcitx5.android.utils.windowManager
 import org.fcitx.fcitx5.android.voice.VoiceInputController
+import org.fcitx.fcitx5.android.voice.VoiceInputIndicator
 import org.mechdancer.dependency.DynamicScope
 import org.mechdancer.dependency.manager.wrapToUniqueComponent
 import org.mechdancer.dependency.plusAssign
@@ -261,6 +262,7 @@ class InputView(
 
     private val voiceInput = VoiceInputController(service) { indicator ->
         keyboardWindow.setVoiceIndicator(indicator)
+        kawaiiBar.setVoiceAnimating(indicator == VoiceInputIndicator.Listening)
     }
 
     private val moveHandleTouchListener = OnTouchListener { _, event ->

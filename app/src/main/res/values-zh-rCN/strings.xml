@@ -368,6 +368,17 @@
     <string name="voice_models_keyboard_method_summary_off">与「键盘设置 → 空格键长按行为」同步：当前长按空格不会启动语音输入，点击下方按钮改为「启动语音输入」。</string>
     <string name="voice_models_keyboard_method_current">当前方式：%1$s（点击更改）</string>
     <string name="voice_models_keyboard_method_dialog">选择键盘启动方法</string>
+    <string name="voice_models_end_delay_title">语音结束延迟</string>
+    <string name="voice_models_end_delay_summary">松手后继续录音一段时间再结束识别，防止尾音没录完整；延迟期间不显示候选框识别动画。</string>
+    <string name="voice_models_end_delay_current">当前：%1$s（点击更改）</string>
+    <string name="voice_models_end_delay_dialog">选择语音结束延迟</string>
+    <string name="voice_models_end_delay_0">0 秒（不延迟）</string>
+    <string name="voice_models_end_delay_0_5">0.5 秒</string>
+    <string name="voice_models_end_delay_1">1 秒（默认）</string>
+    <string name="voice_models_end_delay_1_5">1.5 秒</string>
+    <string name="voice_models_end_delay_2">2 秒</string>
+    <string name="voice_models_end_delay_3">3 秒</string>
+    <string name="voice_bar_recognizing">正在语音识别</string>
     <string name="voice_models_group_offline">整句模型（非流式）</string>
     <string name="voice_models_group_offline_desc">按住空格说话，松手后整句上屏。准确度通常更高，但不支持说话时实时出字。</string>
     <string name="voice_models_group_streaming">流式模型</string>

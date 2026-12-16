@@ -48,6 +48,7 @@ class VoiceModelsFragment : Fragment() {
     private lateinit var enableSummary: TextView
     private lateinit var keyboardMethodSummary: TextView
     private lateinit var keyboardMethodButton: Button
+    private lateinit var endDelayButton: Button
     private lateinit var importButton: Button
     private lateinit var permissionButton: Button
     private lateinit var statusText: TextView
@@ -87,6 +88,7 @@ class VoiceModelsFragment : Fragment() {
         enableSummary = view.findViewById(R.id.voice_models_enable_summary)
         keyboardMethodSummary = view.findViewById(R.id.voice_models_keyboard_method_summary)
         keyboardMethodButton = view.findViewById(R.id.voice_models_keyboard_method_button)
+        endDelayButton = view.findViewById(R.id.voice_models_end_delay_button)
         importButton = view.findViewById(R.id.voice_models_import_button)
         permissionButton = view.findViewById(R.id.voice_models_permission_button)
         statusText = view.findViewById(R.id.voice_models_status)
@@ -105,6 +107,7 @@ class VoiceModelsFragment : Fragment() {
             refreshVoiceControls()
         }
         keyboardMethodButton.setOnClickListener { showKeyboardMethodDialog() }
+        endDelayButton.setOnClickListener { showEndDelayDialog() }
         refreshVoiceControls()
         refreshPermissionButton()
         rebuildCards()
@@ -135,6 +138,29 @@ class VoiceModelsFragment : Fragment() {
             if (keyboardReady) R.string.voice_models_keyboard_method_summary_on
             else R.string.voice_models_keyboard_method_summary_off
         )
+        val delayIndex = endDelayIndex(prefs.internal.voiceInputEndDelayMs.getValue())
+        endDelayButton.text = ctx.getString(
+            R.string.voice_models_end_delay_current,
+            getString(END_DELAY_LABELS[delayIndex])
+        )
+    }
+
+    private fun endDelayIndex(value: Int): Int =
+        END_DELAY_VALUES.indexOf(value).let { if (it >= 0) it else END_DELAY_DEFAULT_INDEX }
+
+    private fun showEndDelayDialog() {
+        val ctx = context ?: return
+        val pref = AppPrefs.getInstance().internal.voiceInputEndDelayMs
+        val labels = END_DELAY_LABELS.map { getString(it) }.toTypedArray()
+        AlertDialog.Builder(ctx)
+            .setTitle(R.string.voice_models_end_delay_dialog)
+            .setSingleChoiceItems(labels, endDelayIndex(pref.getValue())) { dialog, which ->
+                pref.setValue(END_DELAY_VALUES[which])
+                dialog.dismiss()
+                refreshVoiceControls()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun showKeyboardMethodDialog() {
@@ -477,5 +503,18 @@ class VoiceModelsFragment : Fragment() {
     private fun formatBytes(bytes: Long): String {
         val mib = bytes / (1024.0 * 1024.0)
         return String.format(Locale.US, "%.1f MB", mib)
+    }
+
+    companion object {
+        private val END_DELAY_VALUES = listOf(0, 500, 1000, 1500, 2000, 3000)
+        private const val END_DELAY_DEFAULT_INDEX = 2
+        private val END_DELAY_LABELS = listOf(
+            R.string.voice_models_end_delay_0,
+            R.string.voice_models_end_delay_0_5,
+            R.string.voice_models_end_delay_1,
+            R.string.voice_models_end_delay_1_5,
+            R.string.voice_models_end_delay_2,
+            R.string.voice_models_end_delay_3
+        )
     }
 }

@@ -48,6 +48,7 @@ import org.fcitx.fcitx5.android.input.bar.ui.CandidateUi
 import org.fcitx.fcitx5.android.input.bar.ui.IdleUi
 import org.fcitx.fcitx5.android.input.bar.ui.TitleUi
 import org.fcitx.fcitx5.android.input.bar.ui.ToolButton
+import org.fcitx.fcitx5.android.input.bar.ui.VoiceRecognitionIndicatorView
 import org.fcitx.fcitx5.android.input.broadcast.InputBroadcastReceiver
 import org.fcitx.fcitx5.android.input.candidates.expanded.ExpandedCandidateStyle
 import org.fcitx.fcitx5.android.input.candidates.expanded.window.FlexboxExpandedCandidateWindow
@@ -74,6 +75,7 @@ import splitties.bitflags.hasFlag
 import splitties.dimensions.dp
 import splitties.views.backgroundColor
 import splitties.views.dsl.core.add
+import splitties.views.dsl.core.frameLayout
 import splitties.views.dsl.core.lParams
 import splitties.views.dsl.core.matchParent
 import java.util.concurrent.Executor
@@ -397,24 +399,51 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
 
     private fun switchUiByState(state: KawaiiBarStateMachine.State) {
         val index = state.ordinal
-        if (view.displayedChild == index) return
-        val new = view.getChildAt(index)
+        if (barAnimator.displayedChild == index) return
+        val new = barAnimator.getChildAt(index)
         if (new != titleUi.root) {
             titleUi.setReturnButtonOnClickListener { }
             titleUi.setTitle("")
             titleUi.removeExtension()
         }
-        view.displayedChild = index
+        barAnimator.displayedChild = index
     }
 
-    override val view by lazy {
+    private val barAnimator by lazy {
         ViewAnimator(context).apply {
-            backgroundColor =
-                if (ThemeManager.prefs.keyBorder.getValue()) Color.TRANSPARENT
-                else theme.barColor
             add(idleUi.root, lParams(matchParent, matchParent))
             add(candidateUi.root, lParams(matchParent, matchParent))
             add(titleUi.root, lParams(matchParent, matchParent))
+        }
+    }
+
+    private val voiceIndicatorView by lazy {
+        VoiceRecognitionIndicatorView(context, theme)
+    }
+
+    private var voiceAnimating = false
+
+    override val view by lazy {
+        frameLayout {
+            backgroundColor =
+                if (ThemeManager.prefs.keyBorder.getValue()) Color.TRANSPARENT
+                else theme.barColor
+            add(barAnimator, lParams(matchParent, matchParent))
+            add(voiceIndicatorView, lParams(matchParent, matchParent))
+        }
+    }
+
+    /** Show/hide the candidate-bar voice animation. The delay after release is intentionally excluded. */
+    fun setVoiceAnimating(active: Boolean) {
+        if (voiceAnimating == active) return
+        voiceAnimating = active
+        if (active) {
+            barAnimator.visibility = View.INVISIBLE
+            voiceIndicatorView.startAnimating()
+        } else {
+            voiceIndicatorView.stopAnimating()
+            voiceIndicatorView.visibility = View.GONE
+            barAnimator.visibility = View.VISIBLE
         }
     }
 
@@ -437,6 +466,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         }
         isCapabilityFlagsPassword = toolbarNumRowOnPassword && capFlags.has(CapabilityFlag.Password)
         isInlineSuggestionPresent = false
+        if (voiceAnimating) setVoiceAnimating(false)
         numberRowState = NumberRowState.Auto
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             idleUi.inlineSuggestionsBar.clear()

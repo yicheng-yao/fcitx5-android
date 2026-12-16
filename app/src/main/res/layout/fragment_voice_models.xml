@@ -58,6 +58,30 @@
             android:textAllCaps="false" />
 
         <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/voice_models_end_delay_title"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/voice_models_end_delay_summary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:lineSpacingMultiplier="1.15"
+            android:text="@string/voice_models_end_delay_summary"
+            android:textSize="13sp" />
+
+        <Button
+            android:id="@+id/voice_models_end_delay_button"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textAllCaps="false" />
+
+        <TextView
             android:id="@+id/voice_models_download_dir"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
