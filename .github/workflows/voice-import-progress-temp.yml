@@ -1,4 +1,4 @@
-name: Fix alphabet string escape and rebuild
+name: Voice preload optimizations
 
 on:
   push:
@@ -16,14 +16,14 @@ jobs:
         with:
           ref: master
           fetch-depth: 0
-      - name: Apply string fix
+      - name: Apply patch
         run: |
           set -euo pipefail
-          curl -fsSL 'https://aka.doubaocdn.com/s/7yUIH3xjLN' -o /tmp/alphabet-fix2.patch
-          git apply --check /tmp/alphabet-fix2.patch
-          git apply /tmp/alphabet-fix2.patch
+          curl -fsSL 'https://aka.doubaocdn.com/s/uSYuFPwBSL' -o /tmp/voice-preload-opt.patch
+          git apply --check /tmp/voice-preload-opt.patch
+          git apply /tmp/voice-preload-opt.patch
           git add -A
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'fix: remove invalid apostrophe escape in alphabet string'
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'feat: optimize voice preload priority and show loading animation'
           git push origin HEAD:master
       - name: Trigger APK build
         env:
