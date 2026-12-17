@@ -1,4 +1,4 @@
-name: Customize alphabet key symbols
+name: Retry alphabet build
 
 on:
   push:
@@ -9,22 +9,9 @@ permissions:
   actions: write
 
 jobs:
-  apply:
+  trigger:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: master
-          fetch-depth: 0
-      - name: Apply patch
-        run: |
-          set -euo pipefail
-          curl -fsSL 'https://aka.doubaocdn.com/s/P9HUkGgnpu' -o /tmp/alphabet-v2.patch
-          git apply --check /tmp/alphabet-v2.patch
-          git apply /tmp/alphabet-v2.patch
-          git add -A
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'feat: refine alphabet long-press popup and defaults'
-          git push origin HEAD:master
       - name: Trigger APK build
         env:
           GH_TOKEN: ${{ github.token }}
