@@ -96,7 +96,7 @@ class AlphabetKeysFragment : Fragment() {
         val ctx = context ?: return
         val customization = AppPrefs.getInstance().keyboard.alphabetKeyCustomization.getValue()
         val density = resources.displayMetrics.density
-        fun dp(v: Int) = (v * density).roundToInt()
+        val dp: (Int) -> Int = { (it * density).roundToInt() }
 
         summary.text = getString(
             R.string.alphabet_keys_summary,
