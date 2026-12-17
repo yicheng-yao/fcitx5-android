@@ -25,6 +25,15 @@ import splitties.views.imageResource
 
 private fun textLayout(showNumberRow: Boolean): List<List<KeyDef>> {
     val prefs = AppPrefs.getInstance().keyboard
+    val alphabetCustomization = prefs.alphabetKeyCustomization.getValue()
+    fun letterKey(letter: String): AlphabetKey {
+        val config = alphabetCustomization[letter]
+        return AlphabetKey(
+            letter,
+            config.secondary,
+            extraPopupSymbols = config.longPress
+        )
+    }
     val commaBehavior = prefs.commaLongPressBehavior.getValue()
     val periodBehavior = prefs.periodLongPressBehavior.getValue()
     val periodPopup: Array<KeyDef.Popup> = when (periodBehavior) {
@@ -36,37 +45,37 @@ private fun textLayout(showNumberRow: Boolean): List<List<KeyDef>> {
     }
     val baseLayout = listOf(
         listOf(
-            AlphabetKey("Q", "1"),
-            AlphabetKey("W", "2"),
-            AlphabetKey("E", "3"),
-            AlphabetKey("R", "4"),
-            AlphabetKey("T", "5"),
-            AlphabetKey("Y", "6"),
-            AlphabetKey("U", "7"),
-            AlphabetKey("I", "8"),
-            AlphabetKey("O", "9"),
-            AlphabetKey("P", "0")
+            letterKey("Q"),
+            letterKey("W"),
+            letterKey("E"),
+            letterKey("R"),
+            letterKey("T"),
+            letterKey("Y"),
+            letterKey("U"),
+            letterKey("I"),
+            letterKey("O"),
+            letterKey("P")
         ),
         listOf(
-            AlphabetKey("A", "@"),
-            AlphabetKey("S", "*"),
-            AlphabetKey("D", "+"),
-            AlphabetKey("F", "-"),
-            AlphabetKey("G", "="),
-            AlphabetKey("H", "/"),
-            AlphabetKey("J", "#"),
-            AlphabetKey("K", "("),
-            AlphabetKey("L", ")")
+            letterKey("A"),
+            letterKey("S"),
+            letterKey("D"),
+            letterKey("F"),
+            letterKey("G"),
+            letterKey("H"),
+            letterKey("J"),
+            letterKey("K"),
+            letterKey("L")
         ),
         listOf(
             CapsKey(),
-            AlphabetKey("Z", "'"),
-            AlphabetKey("X", ":"),
-            AlphabetKey("C", "\""),
-            AlphabetKey("V", "?"),
-            AlphabetKey("B", "!"),
-            AlphabetKey("N", "~"),
-            AlphabetKey("M", "\\"),
+            letterKey("Z"),
+            letterKey("X"),
+            letterKey("C"),
+            letterKey("V"),
+            letterKey("B"),
+            letterKey("N"),
+            letterKey("M"),
             BackspaceKey()
         ),
         listOf(
@@ -130,6 +139,8 @@ class TextKeyboard(
 
     private var capsState: CapsState = CapsState.None
 
+    private fun isAsciiLetter(c: Char): Boolean = c in 'A'..'Z' || c in 'a'..'z'
+
     private fun transformAlphabet(c: String): String {
         return when (capsState) {
             CapsState.None -> c.lowercase()
@@ -145,19 +156,20 @@ class TextKeyboard(
         when (action) {
             is KeyAction.FcitxKeyAction -> when (source) {
                 KeyActionListener.Source.Keyboard -> {
+                    val isLetter = action.act.length == 1 && isAsciiLetter(action.act[0])
                     when (capsState) {
                         CapsState.None -> {
-                            transformed = action.copy(act = action.act.lowercase())
+                            if (isLetter) transformed = action.copy(act = action.act.lowercase())
                         }
                         CapsState.Once -> {
-                            transformed = action.copy(
+                            if (isLetter) transformed = action.copy(
                                 act = action.act.uppercase(),
                                 states = KeyStates(KeyState.Virtual, KeyState.Shift)
                             )
                             switchCapsState()
                         }
                         CapsState.Lock -> {
-                            transformed = action.copy(
+                            if (isLetter) transformed = action.copy(
                                 act = action.act.uppercase(),
                                 states = KeyStates(KeyState.Virtual, KeyState.CapsLock)
                             )
@@ -243,7 +255,7 @@ class TextKeyboard(
 
     private fun transformPopupPreview(c: String): String {
         if (c.length != 1) return c
-        if (c[0].isLetter()) return transformAlphabet(c)
+        if (isAsciiLetter(c[0])) return transformAlphabet(c)
         return transformPunctuation(c)
     }
 
@@ -262,6 +274,21 @@ class TextKeyboard(
                         else action
                     }
                     is KeyDef.Popup.Keyboard.Explicit -> action
+                    is KeyDef.Popup.Keyboard.Alphabet -> {
+                        val kb = action.keyboard
+                        val items = buildList {
+                            val secondary = transformPunctuation(kb.secondary)
+                            if (secondary.isNotEmpty()) add(secondary)
+                            add(
+                                if (capsState == CapsState.None) kb.character.uppercase()
+                                else kb.character.lowercase()
+                            )
+                            addAll(kb.extras.map { transformPunctuation(it) })
+                        }.distinct().toTypedArray()
+                        action.copy(
+                            keyboard = KeyDef.Popup.Keyboard.Explicit(items, linear = true)
+                        )
+                    }
                 }
             }
             else -> action

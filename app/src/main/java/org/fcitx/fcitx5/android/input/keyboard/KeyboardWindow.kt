@@ -94,6 +94,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     init {
         keyboardPrefs.commaLongPressBehavior.registerOnChangeListener(punctuationLongPressListener)
         keyboardPrefs.periodLongPressBehavior.registerOnChangeListener(punctuationLongPressListener)
+        keyboardPrefs.alphabetKeyCustomization.registerOnChangeListener(punctuationLongPressListener)
     }
 
     private val keyActionListener = KeyActionListener { it, source ->

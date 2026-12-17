@@ -75,6 +75,12 @@ sealed class SettingsRoute : Parcelable {
     data object VirtualKeyboard : SettingsRoute()
 
     @Serializable
+    data object AlphabetKeys : SettingsRoute()
+
+    @Serializable
+    data class AlphabetKeyEdit(val letter: String) : SettingsRoute()
+
+    @Serializable
     data object VoiceModels : SettingsRoute()
 
     @Serializable
@@ -218,6 +224,12 @@ sealed class SettingsRoute : Parcelable {
             }
             fragment<KeyboardSettingsFragment, VirtualKeyboard> {
                 label = ctx.getString(R.string.virtual_keyboard)
+            }
+            fragment<AlphabetKeysFragment, AlphabetKeys> {
+                label = ctx.getString(R.string.alphabet_key_customization)
+            }
+            fragment<AlphabetKeyEditFragment, AlphabetKeyEdit> {
+                label = ctx.getString(R.string.alphabet_key_customization)
             }
             fragment<VoiceModelsFragment, VoiceModels> {
                 label = ctx.getString(R.string.voice_models)

@@ -53,7 +53,8 @@ class PopupKeyboardUi(
     private val keyHeight: Int,
     private val popupHeight: Int,
     private val keys: Array<String>,
-    private val labels: Array<String>
+    private val labels: Array<String>,
+    private val linear: Boolean = false
 ) : PopupContainerUi(ctx, theme, outerBounds, triggerBounds, onDismissSelf) {
 
     class PopupKeyUi(override val ctx: Context, val theme: Theme, val text: String) : Ui {
@@ -91,11 +92,16 @@ class PopupKeyboardUi(
 
     init {
         val keyCount: Float = keys.size.toFloat()
-        rowCount = ceil(keyCount / 5).toInt()
-        columnCount = (keyCount / rowCount).roundToInt()
+        rowCount = ceil(keyCount / 5).toInt().coerceAtLeast(1)
+        columnCount = if (linear) {
+            keys.size.coerceIn(1, 5)
+        } else {
+            (keyCount / rowCount).roundToInt().coerceAtLeast(1)
+        }
 
         focusRow = 0
-        focusColumn = calcInitialFocusedColumn(columnCount, keyWidth, outerBounds, triggerBounds)
+        focusColumn = if (linear) 0
+        else calcInitialFocusedColumn(columnCount, keyWidth, outerBounds, triggerBounds)
     }
 
     /**
@@ -127,10 +133,18 @@ class PopupKeyboardUi(
      * Applying only `1.` parts of both X and Y offset, the origin should transform from `o` to `p`.
      * `2.` parts of both offset transform it from `p` to `c`.
      */
-    override val offsetX = ((triggerBounds.width() - keyWidth) / 2) - (keyWidth * focusColumn)
+    override val offsetX: Int = if (linear) {
+        val containerWidth = columnCount * keyWidth
+        val maxLeft = (outerBounds.right - containerWidth).coerceAtLeast(outerBounds.left)
+        val popupLeft = (triggerBounds.centerX() - containerWidth / 2).coerceIn(outerBounds.left, maxLeft)
+        popupLeft - triggerBounds.left
+    } else {
+        ((triggerBounds.width() - keyWidth) / 2) - (keyWidth * focusColumn)
+    }
     override val offsetY = (triggerBounds.height() - popupHeight) - (keyHeight * (rowCount - 1))
 
-    private val columnOrder = createColumnOrder(columnCount, focusColumn)
+    private val columnOrder = if (linear) IntArray(columnCount) { it }
+    else createColumnOrder(columnCount, focusColumn)
 
     /**
      * row with smaller index displays at bottom.

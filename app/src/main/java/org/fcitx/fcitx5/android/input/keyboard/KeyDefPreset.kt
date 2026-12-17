@@ -45,7 +45,8 @@ class AlphabetKey(
     val character: String,
     val punctuation: String,
     variant: Variant = Variant.Normal,
-    popup: Array<Popup>? = null
+    popup: Array<Popup>? = null,
+    val extraPopupSymbols: List<String> = emptyList()
 ) : KeyDef(
     Appearance.AltText(
         displayText = character,
@@ -53,13 +54,16 @@ class AlphabetKey(
         textSize = 23f,
         variant = variant
     ),
-    setOf(
+    setOfNotNull(
         Behavior.Press(KeyAction.FcitxKeyAction(character)),
-        Behavior.Swipe(KeyAction.FcitxKeyAction(punctuation))
+        punctuation.takeIf { it.isNotEmpty() }?.let {
+            Behavior.Swipe(KeyAction.FcitxKeyAction(it))
+        }
     ),
-    popup ?: arrayOf(
-        Popup.AltPreview(character, punctuation),
-        Popup.Keyboard.Preset(character)
+    popup ?: arrayOf<Popup>(
+        if (punctuation.isNotEmpty()) Popup.AltPreview(character, punctuation)
+        else Popup.Preview(character),
+        Popup.Keyboard.Alphabet(character, punctuation, extraPopupSymbols)
     )
 )
 

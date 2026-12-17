@@ -16,6 +16,7 @@ import org.fcitx.fcitx5.android.input.candidates.expanded.ExpandedCandidateStyle
 import org.fcitx.fcitx5.android.input.candidates.floating.FloatingCandidatesMode
 import org.fcitx.fcitx5.android.input.candidates.floating.FloatingCandidatesOrientation
 import org.fcitx.fcitx5.android.input.candidates.horizontal.HorizontalCandidateMode
+import org.fcitx.fcitx5.android.input.keyboard.AlphabetKeyCustomization
 import org.fcitx.fcitx5.android.input.keyboard.CommaLongPressBehavior
 import org.fcitx.fcitx5.android.input.keyboard.DefaultInputMethodOnShow
 import org.fcitx.fcitx5.android.input.keyboard.KeyboardHeightPercentBase
@@ -319,6 +320,12 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             expandedCandidateGridSpanCountLandscape = secondary
         }
 
+        val alphabetKeyCustomization = ManagedPreference.PStringLike(
+            sharedPreferences,
+            AlphabetKeyCustomization.PREF_KEY,
+            AlphabetKeyCustomization.defaults(),
+            AlphabetKeyCustomization.CODEC
+        ).apply { register() }
     }
 
     inner class Candidates :

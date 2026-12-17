@@ -130,7 +130,17 @@ class PopupComponent :
                 keys = keyboard.items
                 labels = keyboard.items
             }
+            is KeyDef.Popup.Keyboard.Alphabet -> {
+                val items = buildList {
+                    if (keyboard.secondary.isNotEmpty()) add(keyboard.secondary)
+                    add(keyboard.character)
+                    addAll(keyboard.extras)
+                }.distinct().toTypedArray()
+                keys = items
+                labels = items
+            }
         }
+        val linear = (keyboard as? KeyDef.Popup.Keyboard.Explicit)?.linear == true
         // clear popup preview text         OR create empty popup preview
         showingEntryUi[viewId]?.setText("") ?: showPopup(viewId, "", bounds)
         val keyboardUi = PopupKeyboardUi(
@@ -145,7 +155,8 @@ class PopupComponent :
             // position popup keyboard higher, because of [^1]
             popupHeight + keyBottomMargin,
             keys,
-            labels
+            labels,
+            linear
         )
         showPopupContainer(viewId, keyboardUi)
     }
