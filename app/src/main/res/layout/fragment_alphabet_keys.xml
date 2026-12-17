@@ -43,14 +43,6 @@
             android:textAllCaps="false" />
 
         <Button
-            android:id="@+id/alphabet_key_template_classic"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:text="@string/alphabet_key_template_classic"
-            android:textAllCaps="false" />
-
-        <Button
             android:id="@+id/alphabet_key_reset_all"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

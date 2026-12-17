@@ -277,8 +277,9 @@ class TextKeyboard(
                     is KeyDef.Popup.Keyboard.Alphabet -> {
                         val kb = action.keyboard
                         val items = buildList {
-                            val secondary = transformPunctuation(kb.secondary)
-                            if (secondary.isNotEmpty()) add(secondary)
+                            // Opposite case of the current letter is always the default
+                            // (first, focused) long-press choice. The secondary symbol
+                            // stays a swipe-down key only and is not duplicated here.
                             add(
                                 if (capsState == CapsState.None) kb.character.uppercase()
                                 else kb.character.lowercase()

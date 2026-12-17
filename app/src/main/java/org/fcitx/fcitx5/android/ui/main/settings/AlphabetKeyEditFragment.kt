@@ -195,10 +195,7 @@ class AlphabetKeyEditFragment : Fragment() {
         } else {
             config.longPress.joinToString("  ")
         }
-        val fixedItems = buildList {
-            if (config.secondary.isNotEmpty()) add(config.secondary)
-            add(getString(R.string.alphabet_key_case_candidate))
-        }
+        val fixedItems = listOf(getString(R.string.alphabet_key_case_candidate))
         val customItems = if (config.longPress.isEmpty()) {
             getString(R.string.alphabet_key_none)
         } else {

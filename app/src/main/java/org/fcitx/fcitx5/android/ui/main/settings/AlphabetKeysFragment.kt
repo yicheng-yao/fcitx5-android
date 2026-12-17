@@ -46,7 +46,7 @@ class AlphabetKeysFragment : Fragment() {
         view.findViewById<View>(R.id.alphabet_key_template_curated).setOnClickListener {
             confirmApply(
                 getString(R.string.alphabet_key_template_curated),
-                AlphabetKeyCustomization.defaults(),
+                AlphabetKeyCustomization.curated(),
                 R.string.alphabet_key_template_applied
             )
         }
@@ -54,13 +54,6 @@ class AlphabetKeysFragment : Fragment() {
             confirmApply(
                 getString(R.string.alphabet_key_template_lite),
                 AlphabetKeyCustomization.lite(),
-                R.string.alphabet_key_template_applied
-            )
-        }
-        view.findViewById<View>(R.id.alphabet_key_template_classic).setOnClickListener {
-            confirmApply(
-                getString(R.string.alphabet_key_template_classic),
-                AlphabetKeyCustomization.classic(),
                 R.string.alphabet_key_template_applied
             )
         }

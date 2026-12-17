@@ -132,8 +132,7 @@ class PopupComponent :
             }
             is KeyDef.Popup.Keyboard.Alphabet -> {
                 val items = buildList {
-                    if (keyboard.secondary.isNotEmpty()) add(keyboard.secondary)
-                    add(keyboard.character)
+                    add(keyboard.character.uppercase())
                     addAll(keyboard.extras)
                 }.distinct().toTypedArray()
                 keys = items

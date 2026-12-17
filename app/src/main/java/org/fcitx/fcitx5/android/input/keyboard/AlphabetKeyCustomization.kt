@@ -49,7 +49,7 @@ data class AlphabetKeyCustomization(
             "N" to "~", "M" to "\\"
         )
 
-        private val DEFAULT_EXTRA = mapOf(
+        private val CURATED_EXTRA = mapOf(
             "A" to listOf("α", "β", "γ", "δ", "θ"),
             "B" to listOf("±", "∓", "×", "÷", "√"),
             "C" to listOf("℃", "°", "Δ", "⇌", "↑"),
@@ -76,11 +76,12 @@ data class AlphabetKeyCustomization(
                 )
             })
 
-        fun defaults(): AlphabetKeyCustomization = build(DEFAULT_EXTRA)
+        // Default matches the stock keyboard: secondary symbols only, no extra long-press symbols.
+        fun defaults(): AlphabetKeyCustomization = build(emptyMap())
+
+        fun curated(): AlphabetKeyCustomization = build(CURATED_EXTRA)
 
         fun lite(): AlphabetKeyCustomization = build(LITE_EXTRA)
-
-        fun classic(): AlphabetKeyCustomization = build(emptyMap())
 
         val CODEC = object : ManagedPreference.StringLikeCodec<AlphabetKeyCustomization> {
             override fun encode(x: AlphabetKeyCustomization): String = encodeCustomization(x)
