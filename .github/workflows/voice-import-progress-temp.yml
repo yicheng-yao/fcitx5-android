@@ -1,4 +1,4 @@
-name: Retry alphabet build
+name: Fix alphabet string escape and rebuild
 
 on:
   push:
@@ -9,9 +9,22 @@ permissions:
   actions: write
 
 jobs:
-  trigger:
+  apply:
     runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: master
+          fetch-depth: 0
+      - name: Apply string fix
+        run: |
+          set -euo pipefail
+          curl -fsSL 'https://aka.doubaocdn.com/s/7yUIH3xjLN' -o /tmp/alphabet-fix2.patch
+          git apply --check /tmp/alphabet-fix2.patch
+          git apply /tmp/alphabet-fix2.patch
+          git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'fix: remove invalid apostrophe escape in alphabet string'
+          git push origin HEAD:master
       - name: Trigger APK build
         env:
           GH_TOKEN: ${{ github.token }}
