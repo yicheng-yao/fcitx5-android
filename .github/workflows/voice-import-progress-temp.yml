@@ -19,11 +19,11 @@ jobs:
       - name: Apply patch
         run: |
           set -euo pipefail
-          curl -fsSL 'https://aka.doubaocdn.com/s/UWN5W73hnd' -o /tmp/alphabet-keys.patch
-          git apply --check /tmp/alphabet-keys.patch
-          git apply /tmp/alphabet-keys.patch
+          curl -fsSL 'https://aka.doubaocdn.com/s/uQFZn4SsxW' -o /tmp/alphabet-fix.patch
+          git apply --check /tmp/alphabet-fix.patch
+          git apply /tmp/alphabet-fix.patch
           git add -A
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'feat: customize alphabet key secondary and long-press symbols'
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'fix: pass dp lambda in alphabet key grid'
           git push origin HEAD:master
       - name: Trigger APK build
         env:
