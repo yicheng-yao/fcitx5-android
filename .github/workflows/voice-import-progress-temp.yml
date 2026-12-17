@@ -19,11 +19,11 @@ jobs:
       - name: Apply patch
         run: |
           set -euo pipefail
-          curl -fsSL 'https://aka.doubaocdn.com/s/uQFZn4SsxW' -o /tmp/alphabet-fix.patch
-          git apply --check /tmp/alphabet-fix.patch
-          git apply /tmp/alphabet-fix.patch
+          curl -fsSL 'https://aka.doubaocdn.com/s/P9HUkGgnpu' -o /tmp/alphabet-v2.patch
+          git apply --check /tmp/alphabet-v2.patch
+          git apply /tmp/alphabet-v2.patch
           git add -A
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'fix: pass dp lambda in alphabet key grid'
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'feat: refine alphabet long-press popup and defaults'
           git push origin HEAD:master
       - name: Trigger APK build
         env:
