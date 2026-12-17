@@ -38,6 +38,7 @@ import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.input.keyboard.SpaceLongPressBehavior
 import org.fcitx.fcitx5.android.utils.toast
 import org.fcitx.fcitx5.android.voice.VoiceModelCatalog
+import org.fcitx.fcitx5.android.voice.VoiceModelLoadMode
 import org.fcitx.fcitx5.android.voice.VoiceModelManager
 import org.fcitx.fcitx5.android.voice.VoiceModelPreloader
 import org.fcitx.fcitx5.android.voice.VoiceModelSpec
@@ -47,8 +48,8 @@ class VoiceModelsFragment : Fragment() {
 
     private lateinit var enableSwitch: SwitchCompat
     private lateinit var enableSummary: TextView
-    private lateinit var preloadSwitch: SwitchCompat
-    private lateinit var preloadSummary: TextView
+    private lateinit var loadModeSummary: TextView
+    private lateinit var loadModeButton: Button
     private lateinit var keyboardMethodSummary: TextView
     private lateinit var keyboardMethodButton: Button
     private lateinit var endDelayButton: Button
@@ -89,8 +90,8 @@ class VoiceModelsFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         enableSwitch = view.findViewById(R.id.voice_models_enable_switch)
         enableSummary = view.findViewById(R.id.voice_models_enable_summary)
-        preloadSwitch = view.findViewById(R.id.voice_models_preload_switch)
-        preloadSummary = view.findViewById(R.id.voice_models_preload_summary)
+        loadModeSummary = view.findViewById(R.id.voice_models_load_mode_summary)
+        loadModeButton = view.findViewById(R.id.voice_models_load_mode_button)
         keyboardMethodSummary = view.findViewById(R.id.voice_models_keyboard_method_summary)
         keyboardMethodButton = view.findViewById(R.id.voice_models_keyboard_method_button)
         endDelayButton = view.findViewById(R.id.voice_models_end_delay_button)
@@ -114,14 +115,7 @@ class VoiceModelsFragment : Fragment() {
             }
             refreshVoiceControls()
         }
-        preloadSwitch.setOnCheckedChangeListener { _, checked ->
-            val pref = AppPrefs.getInstance().internal.voiceInputPreloadModel
-            if (pref.getValue() != checked) {
-                pref.setValue(checked)
-                VoiceModelPreloader.onVoiceSettingsChanged(requireContext().applicationContext)
-            }
-            refreshVoiceControls()
-        }
+        loadModeButton.setOnClickListener { showLoadModeDialog() }
         keyboardMethodButton.setOnClickListener { showKeyboardMethodDialog() }
         endDelayButton.setOnClickListener { showEndDelayDialog() }
         refreshVoiceControls()
@@ -144,11 +138,17 @@ class VoiceModelsFragment : Fragment() {
             if (enabled) R.string.voice_models_enable_summary_on
             else R.string.voice_models_enable_summary_off
         )
-        val preload = prefs.internal.voiceInputPreloadModel.getValue()
-        if (preloadSwitch.isChecked != preload) preloadSwitch.isChecked = preload
-        preloadSummary.text = ctx.getString(
-            if (preload) R.string.voice_models_preload_summary_on
-            else R.string.voice_models_preload_summary_off
+        val loadMode = prefs.internal.voiceModelLoadMode.getValue()
+        loadModeButton.text = ctx.getString(
+            R.string.voice_models_load_mode_current,
+            ctx.getString(loadModeLabel(loadMode))
+        )
+        loadModeSummary.text = ctx.getString(
+            when (loadMode) {
+                VoiceModelLoadMode.Off -> R.string.voice_models_load_mode_summary_off
+                VoiceModelLoadMode.Smart -> R.string.voice_models_load_mode_summary_smart
+                VoiceModelLoadMode.Resident -> R.string.voice_models_load_mode_summary_resident
+            }
         )
         val behavior = prefs.keyboard.spaceKeyLongPressBehavior.getValue()
         val keyboardReady = behavior == SpaceLongPressBehavior.VoiceInput
@@ -178,6 +178,32 @@ class VoiceModelsFragment : Fragment() {
             .setTitle(R.string.voice_models_end_delay_dialog)
             .setSingleChoiceItems(labels, endDelayIndex(pref.getValue())) { dialog, which ->
                 pref.setValue(END_DELAY_VALUES[which])
+                dialog.dismiss()
+                refreshVoiceControls()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun loadModeLabel(mode: VoiceModelLoadMode): Int = when (mode) {
+        VoiceModelLoadMode.Off -> R.string.voice_models_load_mode_off
+        VoiceModelLoadMode.Smart -> R.string.voice_models_load_mode_smart
+        VoiceModelLoadMode.Resident -> R.string.voice_models_load_mode_resident
+    }
+
+    private fun showLoadModeDialog() {
+        val ctx = context ?: return
+        val pref = AppPrefs.getInstance().internal.voiceModelLoadMode
+        val modes = VoiceModelLoadMode.values()
+        val labels = modes.map { getString(loadModeLabel(it)) }.toTypedArray()
+        AlertDialog.Builder(ctx)
+            .setTitle(R.string.voice_models_load_mode_dialog)
+            .setSingleChoiceItems(labels, modes.indexOf(pref.getValue())) { dialog, which ->
+                val selected = modes[which]
+                if (selected != pref.getValue()) {
+                    pref.setValue(selected)
+                    VoiceModelPreloader.onVoiceSettingsChanged(requireContext().applicationContext)
+                }
                 dialog.dismiss()
                 refreshVoiceControls()
             }

@@ -228,6 +228,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         }
         super.onCreate()
         VoiceModelPreloader.preloadNativeLibrary()
+        VoiceModelPreloader.onServiceStarted(this)
         decorView = window.window!!.decorView
         contentView = decorView.findViewById(android.R.id.content)
         /**
@@ -1207,11 +1208,11 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        VoiceModelPreloader.onTrimMemory()
+        VoiceModelPreloader.onTrimMemory(level)
     }
 
     override fun onDestroy() {
-        VoiceModelPreloader.onKeyboardHidden()
+        VoiceModelPreloader.onServiceDestroyed()
         recreateInputViewPrefs.forEach {
             it.unregisterOnChangeListener(recreateInputViewListener)
         }

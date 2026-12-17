@@ -29,8 +29,24 @@ import org.fcitx.fcitx5.android.input.popup.EmojiModifier
 import org.fcitx.fcitx5.android.utils.DeviceUtil
 import org.fcitx.fcitx5.android.utils.appContext
 import org.fcitx.fcitx5.android.utils.vibrator
+import org.fcitx.fcitx5.android.voice.VoiceModelLoadMode
 
 class AppPrefs(private val sharedPreferences: SharedPreferences) {
+
+    init {
+        // Migrate the old boolean preload switch to the three-way loading mode.
+        if (!sharedPreferences.contains("voice_model_load_mode") &&
+            sharedPreferences.contains("voice_input_preload_model")
+        ) {
+            val legacyPreload = sharedPreferences.getBoolean("voice_input_preload_model", false)
+            sharedPreferences.edit {
+                putString(
+                    "voice_model_load_mode",
+                    (if (legacyPreload) VoiceModelLoadMode.Smart else VoiceModelLoadMode.Off).name
+                )
+            }
+        }
+    }
 
     inner class Internal : ManagedPreferenceInternal(sharedPreferences) {
         val firstRun = bool("first_run", true)
@@ -45,7 +61,14 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val floatingKeyboardY = float("floating_keyboard_y", -1f)
         val voiceModelId = string("voice_model_id", "")
         val voiceInputEnabled = bool("voice_input_enabled", true)
-        val voiceInputPreloadModel = bool("voice_input_preload_model", false)
+        val voiceModelLoadMode = stringLike(
+            "voice_model_load_mode",
+            object : ManagedPreference.StringLikeCodec<VoiceModelLoadMode> {
+                override fun decode(raw: String): VoiceModelLoadMode? =
+                    runCatching { enumValueOf<VoiceModelLoadMode>(raw) }.getOrNull()
+            },
+            VoiceModelLoadMode.Smart
+        )
         val voiceInputEndDelayMs = int("voice_input_end_delay_ms", 1000)
     }
 
