@@ -264,6 +264,7 @@ class InputView(
     private val voiceInput = VoiceInputController(service) { indicator ->
         keyboardWindow.setVoiceIndicator(indicator)
         kawaiiBar.setVoiceAnimating(indicator == VoiceInputIndicator.Listening)
+        kawaiiBar.setVoicePreparing(indicator == VoiceInputIndicator.Preparing)
     }
 
     private val voiceModelLoadingListener: (Boolean) -> Unit = { loading ->

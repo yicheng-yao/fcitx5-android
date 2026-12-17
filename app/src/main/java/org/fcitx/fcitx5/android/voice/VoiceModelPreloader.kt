@@ -34,6 +34,7 @@ class VoiceEngineLease internal constructor(
 object VoiceModelPreloader {
     private const val TAG = "VoiceModelPreloader"
     private const val IDLE_RELEASE_MS = 60_000L
+    private const val KEYBOARD_PRELOAD_DELAY_MS = 400L
     private const val PAGE_BUFFER_SIZE = 64 * 1024
     private const val PRELOAD_THREAD_PRIORITY = Thread.NORM_PRIORITY - 1
     private const val URGENT_THREAD_PRIORITY = Thread.NORM_PRIORITY + 1
@@ -72,6 +73,7 @@ object VoiceModelPreloader {
     private var generation = 0L
     private var cached: CachedEngine? = null
     private var preloadPending = false
+    private var preloadScheduled = false
     private var pageWarmThread: Thread? = null
 
     private val enginePreloadRunnable = Runnable { startEnginePreload() }
@@ -104,18 +106,26 @@ object VoiceModelPreloader {
         if (newlyVisible && !isPreloadEnabled()) {
             startPageCacheWarmup()
         }
-        scheduleEnginePreload()
+        // Let the keyboard finish its first layout and show animation before doing the
+        // CPU/memory-heavy recognizer initialization. An early voice long-press cancels
+        // this delayed task and loads immediately with urgent priority in acquire().
+        if (newlyVisible) {
+            scheduleEnginePreload(KEYBOARD_PRELOAD_DELAY_MS)
+        } else {
+            val alreadyScheduled = synchronized(lock) { preloadScheduled }
+            if (!alreadyScheduled) scheduleEnginePreload()
+        }
     }
 
     fun onKeyboardHidden() {
         synchronized(lock) { keyboardVisible = false }
-        mainHandler.removeCallbacks(enginePreloadRunnable)
+        cancelPendingEnginePreload()
         stopPageCacheWarmup()
         clearEngineCache()
     }
 
     fun onTrimMemory() {
-        mainHandler.removeCallbacks(enginePreloadRunnable)
+        cancelPendingEnginePreload()
         stopPageCacheWarmup()
         clearEngineCache()
     }
@@ -125,7 +135,7 @@ object VoiceModelPreloader {
             appContext = context.applicationContext
             keyboardVisible
         }
-        mainHandler.removeCallbacks(enginePreloadRunnable)
+        cancelPendingEnginePreload()
         stopPageCacheWarmup()
         clearEngineCache()
         if (visible) {
@@ -141,7 +151,7 @@ object VoiceModelPreloader {
     fun acquire(context: Context, spec: VoiceModelSpec): VoiceEngineLease {
         val ctx = context.applicationContext
         synchronized(lock) { appContext = ctx }
-        mainHandler.removeCallbacks(enginePreloadRunnable)
+        cancelPendingEnginePreload()
         urgentLoad.set(true)
         boostWorkerThreadForUrgentLoad()
         val future = executor.submit<VoiceEngineLease> {
@@ -241,10 +251,20 @@ object VoiceModelPreloader {
         return VoiceEngineLease(engine, pooled = stored)
     }
 
-    private fun scheduleEnginePreload() {
+    private fun cancelPendingEnginePreload() {
+        mainHandler.removeCallbacks(enginePreloadRunnable)
+        synchronized(lock) { preloadScheduled = false }
+    }
+
+    private fun scheduleEnginePreload(delayMs: Long = 0L) {
         if (!isPreloadEnabled()) return
         mainHandler.removeCallbacks(enginePreloadRunnable)
-        mainHandler.post(enginePreloadRunnable)
+        synchronized(lock) { preloadScheduled = true }
+        if (delayMs > 0L) {
+            mainHandler.postDelayed(enginePreloadRunnable, delayMs)
+        } else {
+            mainHandler.post(enginePreloadRunnable)
+        }
     }
 
     private fun startPageCacheWarmup() {
@@ -296,6 +316,7 @@ object VoiceModelPreloader {
     }
 
     private fun startEnginePreload() {
+        synchronized(lock) { preloadScheduled = false }
         var ctx: Context? = null
         var spec: VoiceModelSpec? = null
         var startGeneration = 0L

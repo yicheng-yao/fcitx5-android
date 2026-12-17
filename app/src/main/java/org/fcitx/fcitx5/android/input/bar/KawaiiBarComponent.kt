@@ -423,6 +423,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     }
 
     private var voiceAnimating = false
+    private var voicePreparing = false
     private var voiceModelLoading = false
 
     override val view by lazy {
@@ -442,7 +443,14 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         updateVoiceIndicator()
     }
 
-    /** Show the model-loading dots in the candidate bar while a voice engine is being created. */
+    /** Whether the user is holding the voice gesture and waiting for the engine to be ready. */
+    fun setVoicePreparing(active: Boolean) {
+        if (voicePreparing == active) return
+        voicePreparing = active
+        updateVoiceIndicator()
+    }
+
+    /** Show/hide the model-loading dots while the voice gesture waits for the engine. */
     fun setVoiceModelLoading(active: Boolean) {
         if (voiceModelLoading == active) return
         voiceModelLoading = active
@@ -457,9 +465,9 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
                 voiceIndicatorView.startAnimating()
                 barAnimator.visibility = View.INVISIBLE
             }
-            // Do not cover candidates while the user is actively composing; show the
-            // loading animation whenever the candidate bar is idle.
-            voiceModelLoading && barAnimator.displayedChild == 0 -> {
+            // Only show the loading animation while the user is long-pressing the voice
+            // key and the engine is actually loading. Background preload stays invisible.
+            voicePreparing && voiceModelLoading -> {
                 voiceIndicatorView.setLabel(context.getString(R.string.voice_bar_loading_model))
                 voiceIndicatorView.visibility = View.VISIBLE
                 voiceIndicatorView.startAnimating()
@@ -493,6 +501,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         isCapabilityFlagsPassword = toolbarNumRowOnPassword && capFlags.has(CapabilityFlag.Password)
         isInlineSuggestionPresent = false
         if (voiceAnimating) setVoiceAnimating(false)
+        if (voicePreparing) setVoicePreparing(false)
         numberRowState = NumberRowState.Auto
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             idleUi.inlineSuggestionsBar.clear()
