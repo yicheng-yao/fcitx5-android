@@ -1,4 +1,4 @@
-name: Filter mismatched English pinyin candidates
+name: Customize alphabet key symbols
 
 on:
   push:
@@ -19,11 +19,11 @@ jobs:
       - name: Apply patch
         run: |
           set -euo pipefail
-          echo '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' | base64 -d | gunzip > /tmp/voice.patch
-          git apply --check /tmp/voice.patch
-          git apply /tmp/voice.patch
+          curl -fsSL 'https://aka.doubaocdn.com/s/UWN5W73hnd' -o /tmp/alphabet-keys.patch
+          git apply --check /tmp/alphabet-keys.patch
+          git apply /tmp/alphabet-keys.patch
           git add -A
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'fix: filter mismatched English pinyin candidates'
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'feat: customize alphabet key secondary and long-press symbols'
           git push origin HEAD:master
       - name: Trigger APK build
         env:
