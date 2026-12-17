@@ -19,11 +19,11 @@ jobs:
       - name: Apply patch
         run: |
           set -euo pipefail
-          curl -fsSL 'https://aka.doubaocdn.com/s/Y3OkrfVEyE' -o /tmp/keyboard-popup-loading.patch
-          git apply --check /tmp/keyboard-popup-loading.patch
-          git apply /tmp/keyboard-popup-loading.patch
+          curl -fsSL 'https://aka.doubaocdn.com/s/PhQ7k7aQ4n' -o /tmp/voice-load-modes.patch
+          git apply --check /tmp/voice-load-modes.patch
+          git apply /tmp/voice-load-modes.patch
           git add -A
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'feat: delay keyboard voice preload and scope loading animation to voice gesture'
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'feat: add smart adaptive and resident voice model loading modes'
           git push origin HEAD:master
       - name: Trigger APK build
         env:
