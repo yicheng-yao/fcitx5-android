@@ -12,8 +12,10 @@ import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import java.io.File
 import java.io.FileInputStream
+import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 class VoiceEngineLease internal constructor(
     val engine: VoiceEngine,
@@ -33,13 +35,28 @@ object VoiceModelPreloader {
     private const val TAG = "VoiceModelPreloader"
     private const val IDLE_RELEASE_MS = 60_000L
     private const val PAGE_BUFFER_SIZE = 64 * 1024
+    private const val PRELOAD_THREAD_PRIORITY = Thread.NORM_PRIORITY - 1
+    private const val URGENT_THREAD_PRIORITY = Thread.NORM_PRIORITY + 1
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val lock = Any()
+    private val urgentLoad = AtomicBoolean(false)
+    private val loadingListeners = CopyOnWriteArraySet<(Boolean) -> Unit>()
+    private var modelLoading = false
+    @Volatile
+    private var workerThread: Thread? = null
     private val executor = Executors.newSingleThreadExecutor { runnable ->
-        Thread(runnable, "voice-model-preload").apply {
+        Thread({
+            workerThread = Thread.currentThread()
+            try {
+                runnable.run()
+            } finally {
+                workerThread = null
+            }
+        }, "voice-model-preload").apply {
             isDaemon = true
-            priority = Thread.NORM_PRIORITY - 1
+            priority = if (urgentLoad.get()) URGENT_THREAD_PRIORITY
+            else PRELOAD_THREAD_PRIORITY
         }
     }
 
@@ -64,6 +81,18 @@ object VoiceModelPreloader {
         VoiceEngineFactory.preloadNativeLibrary()
     }
 
+    fun addOnLoadingChangedListener(listener: (Boolean) -> Unit) {
+        loadingListeners.add(listener)
+        val current = synchronized(lock) { modelLoading }
+        mainHandler.post {
+            if (loadingListeners.contains(listener)) listener(current)
+        }
+    }
+
+    fun removeOnLoadingChangedListener(listener: (Boolean) -> Unit) {
+        loadingListeners.remove(listener)
+    }
+
     fun onKeyboardShown(context: Context) {
         val newlyVisible = synchronized(lock) {
             appContext = context.applicationContext
@@ -72,7 +101,7 @@ object VoiceModelPreloader {
             !wasVisible
         }
         VoiceEngineFactory.preloadNativeLibrary()
-        if (newlyVisible) {
+        if (newlyVisible && !isPreloadEnabled()) {
             startPageCacheWarmup()
         }
         scheduleEnginePreload()
@@ -100,8 +129,12 @@ object VoiceModelPreloader {
         stopPageCacheWarmup()
         clearEngineCache()
         if (visible) {
-            startPageCacheWarmup()
-            scheduleEnginePreload()
+            if (isPreloadEnabled()) {
+                stopPageCacheWarmup()
+                scheduleEnginePreload()
+            } else {
+                startPageCacheWarmup()
+            }
         }
     }
 
@@ -109,7 +142,16 @@ object VoiceModelPreloader {
         val ctx = context.applicationContext
         synchronized(lock) { appContext = ctx }
         mainHandler.removeCallbacks(enginePreloadRunnable)
-        val future = executor.submit<VoiceEngineLease> { acquireOrCreate(ctx, spec) }
+        urgentLoad.set(true)
+        boostWorkerThreadForUrgentLoad()
+        val future = executor.submit<VoiceEngineLease> {
+            try {
+                acquireOrCreate(ctx, spec)
+            } finally {
+                urgentLoad.set(false)
+                restoreWorkerThreadPriority()
+            }
+        }
         return try {
             future.get()
         } catch (e: InterruptedException) {
@@ -179,7 +221,12 @@ object VoiceModelPreloader {
         }
         staleEngine?.let(::closeQuietly)
         val startGeneration = synchronized(lock) { generation }
-        val engine = VoiceEngineFactory.create(ctx, spec)
+        val engine = try {
+            setModelLoading(true)
+            VoiceEngineFactory.create(ctx, spec)
+        } finally {
+            setModelLoading(false)
+        }
         if (conflict) return VoiceEngineLease(engine, pooled = false)
         var stored = false
         synchronized(lock) {
@@ -286,9 +333,12 @@ object VoiceModelPreloader {
             }
             var engine: VoiceEngine? = null
             try {
+                setModelLoading(true)
                 engine = VoiceEngineFactory.create(context, model)
             } catch (t: Throwable) {
                 Log.w(TAG, "Voice model preload failed", t)
+            } finally {
+                setModelLoading(false)
             }
             var oldEngine: VoiceEngine? = null
             var stored = false
@@ -363,6 +413,36 @@ object VoiceModelPreloader {
             }
         }
         engine?.let(::closeQuietly)
+    }
+
+    private fun setModelLoading(loading: Boolean) {
+        val changed = synchronized(lock) {
+            if (modelLoading == loading) {
+                false
+            } else {
+                modelLoading = loading
+                true
+            }
+        }
+        if (changed) {
+            mainHandler.post { loadingListeners.forEach { it(loading) } }
+        }
+    }
+
+    private fun boostWorkerThreadForUrgentLoad() {
+        workerThread?.let { thread ->
+            runCatching {
+                if (thread.priority < URGENT_THREAD_PRIORITY) {
+                    thread.priority = URGENT_THREAD_PRIORITY
+                }
+            }
+        }
+    }
+
+    private fun restoreWorkerThreadPriority() {
+        workerThread?.let { thread ->
+            runCatching { thread.priority = PRELOAD_THREAD_PRIORITY }
+        }
     }
 
     private fun closeQuietly(engine: VoiceEngine) {

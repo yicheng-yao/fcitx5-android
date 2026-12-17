@@ -386,6 +386,7 @@
     <string name="voice_models_end_delay_2">2 秒</string>
     <string name="voice_models_end_delay_3">3 秒</string>
     <string name="voice_bar_recognizing">正在语音识别</string>
+    <string name="voice_bar_loading_model">正在加载语音模型…</string>
     <string name="voice_models_group_offline">整句模型（非流式）</string>
     <string name="voice_models_group_offline_desc">按住空格说话，松手后整句上屏。准确度通常更高，但不支持说话时实时出字。</string>
     <string name="voice_models_group_streaming">流式模型</string>

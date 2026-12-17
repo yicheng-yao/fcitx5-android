@@ -407,6 +407,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
             titleUi.removeExtension()
         }
         barAnimator.displayedChild = index
+        updateVoiceIndicator()
     }
 
     private val barAnimator by lazy {
@@ -422,6 +423,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     }
 
     private var voiceAnimating = false
+    private var voiceModelLoading = false
 
     override val view by lazy {
         context.frameLayout {
@@ -437,13 +439,37 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     fun setVoiceAnimating(active: Boolean) {
         if (voiceAnimating == active) return
         voiceAnimating = active
-        if (active) {
-            barAnimator.visibility = View.INVISIBLE
-            voiceIndicatorView.startAnimating()
-        } else {
-            voiceIndicatorView.stopAnimating()
-            voiceIndicatorView.visibility = View.GONE
-            barAnimator.visibility = View.VISIBLE
+        updateVoiceIndicator()
+    }
+
+    /** Show the model-loading dots in the candidate bar while a voice engine is being created. */
+    fun setVoiceModelLoading(active: Boolean) {
+        if (voiceModelLoading == active) return
+        voiceModelLoading = active
+        updateVoiceIndicator()
+    }
+
+    private fun updateVoiceIndicator() {
+        when {
+            voiceAnimating -> {
+                voiceIndicatorView.setLabel(context.getString(R.string.voice_bar_recognizing))
+                voiceIndicatorView.visibility = View.VISIBLE
+                voiceIndicatorView.startAnimating()
+                barAnimator.visibility = View.INVISIBLE
+            }
+            // Do not cover candidates while the user is actively composing; show the
+            // loading animation whenever the candidate bar is idle.
+            voiceModelLoading && barAnimator.displayedChild == 0 -> {
+                voiceIndicatorView.setLabel(context.getString(R.string.voice_bar_loading_model))
+                voiceIndicatorView.visibility = View.VISIBLE
+                voiceIndicatorView.startAnimating()
+                barAnimator.visibility = View.INVISIBLE
+            }
+            else -> {
+                voiceIndicatorView.stopAnimating()
+                voiceIndicatorView.visibility = View.GONE
+                barAnimator.visibility = View.VISIBLE
+            }
         }
     }
 

@@ -386,6 +386,7 @@
     <string name="voice_models_end_delay_2">2 s</string>
     <string name="voice_models_end_delay_3">3 s</string>
     <string name="voice_bar_recognizing">Recognizing speech…</string>
+    <string name="voice_bar_loading_model">Loading voice model…</string>
     <string name="voice_models_group_offline">Whole-sentence models (non-streaming)</string>
     <string name="voice_models_group_offline_desc">Hold Space to speak; the whole sentence is inserted after you release. Usually more accurate, but no live text while speaking.</string>
     <string name="voice_models_group_streaming">Streaming models</string>

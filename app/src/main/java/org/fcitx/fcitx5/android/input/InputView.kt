@@ -52,6 +52,7 @@ import org.fcitx.fcitx5.android.utils.unset
 import org.fcitx.fcitx5.android.utils.windowManager
 import org.fcitx.fcitx5.android.voice.VoiceInputController
 import org.fcitx.fcitx5.android.voice.VoiceInputIndicator
+import org.fcitx.fcitx5.android.voice.VoiceModelPreloader
 import org.mechdancer.dependency.DynamicScope
 import org.mechdancer.dependency.manager.wrapToUniqueComponent
 import org.mechdancer.dependency.plusAssign
@@ -265,6 +266,10 @@ class InputView(
         kawaiiBar.setVoiceAnimating(indicator == VoiceInputIndicator.Listening)
     }
 
+    private val voiceModelLoadingListener: (Boolean) -> Unit = { loading ->
+        kawaiiBar.setVoiceModelLoading(loading)
+    }
+
     private val moveHandleTouchListener = OnTouchListener { _, event ->
         if (!floatingMode) return@OnTouchListener false
         when (event.actionMasked) {
@@ -441,6 +446,7 @@ class InputView(
         })
         keyboardPrefs.registerOnChangeListener(onKeyboardSizeChangeListener)
         advancedPrefs.registerOnChangeListener(onKeyboardSizeChangeListener)
+        VoiceModelPreloader.addOnLoadingChangedListener(voiceModelLoadingListener)
     }
 
     private fun updateKeyboardSize() {
@@ -726,6 +732,7 @@ class InputView(
     override fun onDetachedFromWindow() {
         advancedPrefs.unregisterOnChangeListener(onKeyboardSizeChangeListener)
         keyboardPrefs.unregisterOnChangeListener(onKeyboardSizeChangeListener)
+        VoiceModelPreloader.removeOnLoadingChangedListener(voiceModelLoadingListener)
         voiceInput.release()
         // clear DynamicScope, implies that InputView should not be attached again after detached.
         scope.clear()

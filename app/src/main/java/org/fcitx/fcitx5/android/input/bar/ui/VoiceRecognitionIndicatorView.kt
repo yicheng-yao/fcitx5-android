@@ -24,7 +24,7 @@ class VoiceRecognitionIndicatorView(
 ) : View(context) {
 
     private val density = resources.displayMetrics.density
-    private val label = context.getString(R.string.voice_bar_recognizing)
+    private var label = context.getString(R.string.voice_bar_recognizing)
 
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = theme.candidateTextColor
@@ -45,6 +45,13 @@ class VoiceRecognitionIndicatorView(
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
         setBackgroundColor(Color.TRANSPARENT)
         visibility = GONE
+    }
+
+    fun setLabel(text: String) {
+        if (label == text) return
+        label = text
+        contentDescription = text
+        invalidate()
     }
 
     fun startAnimating() {
