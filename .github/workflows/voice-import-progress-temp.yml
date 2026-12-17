@@ -19,11 +19,11 @@ jobs:
       - name: Apply patch
         run: |
           set -euo pipefail
-          curl -fsSL 'https://aka.doubaocdn.com/s/uSYuFPwBSL' -o /tmp/voice-preload-opt.patch
-          git apply --check /tmp/voice-preload-opt.patch
-          git apply /tmp/voice-preload-opt.patch
+          curl -fsSL 'https://aka.doubaocdn.com/s/Y3OkrfVEyE' -o /tmp/keyboard-popup-loading.patch
+          git apply --check /tmp/keyboard-popup-loading.patch
+          git apply /tmp/keyboard-popup-loading.patch
           git add -A
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'feat: optimize voice preload priority and show loading animation'
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'feat: delay keyboard voice preload and scope loading animation to voice gesture'
           git push origin HEAD:master
       - name: Trigger APK build
         env:
