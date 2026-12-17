@@ -485,7 +485,7 @@
     <string name="alphabet_key_secondary_empty">None. Only the letter and case switch remain; swipe-down input is disabled.</string>
     <string name="alphabet_key_choose_secondary">Choose secondary symbol</string>
     <string name="alphabet_key_long_press_title">Extra long-press symbols</string>
-    <string name="alphabet_key_long_press_desc">Add up to %1$d symbols. Drag the ≡ handle to reorder; × removes a symbol. The first, default-focused item is always the current letter's case switch, followed by custom symbols. The secondary symbol is not shown on long press.</string>
+    <string name="alphabet_key_long_press_desc">Add up to %1$d symbols. Drag the ≡ handle to reorder; × removes a symbol. The first, default-focused item is always the case switch of the current letter, followed by custom symbols. The secondary symbol is not shown on long press.</string>
     <string name="alphabet_key_long_press_empty">No extra symbols yet.</string>
     <string name="alphabet_key_add_symbol">Add symbol</string>
     <string name="alphabet_key_choose_symbol">Choose a symbol</string>
