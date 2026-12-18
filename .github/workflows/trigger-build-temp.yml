@@ -1,0 +1,20 @@
+name: Trigger Build
+
+on:
+  push:
+    branches: [voice-import-progress-20261217]
+    paths:
+      - '.github/workflows/trigger-build-temp.yml'
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  trigger:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Trigger Build & Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run build.yml --ref master --repo ${{ github.repository }}
