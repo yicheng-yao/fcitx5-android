@@ -1,0 +1,39 @@
+name: Apply preedit handoff patch
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - handoff.b64
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  apply:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: master
+
+      - name: Apply patch and start build
+        run: |
+          set -euo pipefail
+          base64 -d handoff.b64 | gunzip > /tmp/handoff.patch
+          git apply --check /tmp/handoff.patch
+          git apply /tmp/handoff.patch
+          git rm handoff.b64
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "feat: hand off preedit between input methods"
+          git push origin HEAD:master
+          sleep 3
+          gh workflow run build.yml --ref master -f variant=release -f abi=arm64-v8a
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
