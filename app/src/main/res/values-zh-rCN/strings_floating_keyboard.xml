@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="floating_keyboard">悬浮键盘</string>
-    <string name="floating_keyboard_summary">开启后键盘不再固定底部：拖动键盘上方中间把手移动位置，拖动右上角把手调节大小</string>
+    <string name="floating_keyboard_summary">开启后键盘不再固定底部：拖动键盘上方中间把手移动位置，拖动右上角把手左右调节宽度、上下调节高度</string>
     <string name="floating_keyboard_move_handle">移动键盘</string>
     <string name="floating_keyboard_resize_handle">调整键盘大小</string>
 </resources>

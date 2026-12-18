@@ -57,6 +57,8 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val editorInfoInspector = bool("editor_info_inspector", false)
         val needNotifications = bool("need_notifications", true)
         val floatingKeyboardScale = float("floating_keyboard_scale", 0.82f)
+        val floatingKeyboardWidthScale = float("floating_keyboard_width_scale", -1f)
+        val floatingKeyboardHeightScale = float("floating_keyboard_height_scale", -1f)
         val floatingKeyboardX = float("floating_keyboard_x", -1f)
         val floatingKeyboardY = float("floating_keyboard_y", -1f)
         val voiceModelId = string("voice_model_id", "")

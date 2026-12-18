@@ -76,7 +76,6 @@ import splitties.views.dsl.core.view
 import splitties.views.dsl.core.wrapContent
 import splitties.views.imageDrawable
 import timber.log.Timber
-import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -159,6 +158,8 @@ class InputView(
     private val floatingKeyboardPref = keyboardPrefs.floatingKeyboard
 
     private val floatingScalePref = internalPrefs.floatingKeyboardScale
+    private val floatingWidthScalePref = internalPrefs.floatingKeyboardWidthScale
+    private val floatingHeightScalePref = internalPrefs.floatingKeyboardHeightScale
     private val floatingXPref = internalPrefs.floatingKeyboardX
     private val floatingYPref = internalPrefs.floatingKeyboardY
 
@@ -218,14 +219,17 @@ class InputView(
 
     val keyboardView: View
 
-    private val floatingMinScale = 0.45f
-    private val floatingMaxScale = 1.0f
+    private val floatingMinWidthScale = 0.45f
+    private val floatingMaxWidthScale = 1.0f
+    private val floatingMinHeightScale = 0.45f
+    private val floatingMaxHeightScale = 1.0f
     private val floatingHandleHeight = dp(30)
     private val floatingMoveHandleWidth = dp(64)
     private val floatingResizeHandleWidth = dp(36)
 
     private var floatingMode = floatingKeyboardPref.getValue()
-    private var floatingScale = 0.82f
+    private var floatingWidthScale = 0.82f
+    private var floatingHeightScale = 0.82f
     private var floatingX = 0f
     private var floatingY = 0f
     private var floatingGeometryApplied = false
@@ -234,10 +238,11 @@ class InputView(
     private var dragStartRawY = 0f
     private var dragStartX = 0f
     private var dragStartY = 0f
-    private var resizeAnchorX = 0f
-    private var resizeAnchorY = 0f
-    private var resizeStartDistance = 1f
-    private var resizeStartScale = 1f
+    private var resizeStartRawX = 0f
+    private var resizeStartRawY = 0f
+    private var resizeStartWidthScale = 1f
+    private var resizeStartHeightScale = 1f
+    private var resizeStartBottom = 0f
 
     private val moveHandle = FloatingKeyboardHandleView(
         context, false, theme.keyBackgroundColor, theme.keyTextColor
@@ -286,7 +291,8 @@ class InputView(
                 applyFloatingGeometry(
                     dragStartX + (event.rawX - dragStartRawX),
                     dragStartY + (event.rawY - dragStartRawY),
-                    floatingScale
+                    floatingWidthScale,
+                    floatingHeightScale
                 )
                 true
             }
@@ -307,26 +313,29 @@ class InputView(
         if (!floatingMode) return@OnTouchListener false
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                val loc = IntArray(2)
-                keyboardView.getLocationOnScreen(loc)
-                resizeAnchorX = loc[0].toFloat()
-                resizeAnchorY = loc[1].toFloat()
-                resizeStartDistance = hypot(
-                    event.rawX - resizeAnchorX, event.rawY - resizeAnchorY
-                ).coerceAtLeast(1f)
-                resizeStartScale = floatingScale
+                resizeStartRawX = event.rawX
+                resizeStartRawY = event.rawY
+                resizeStartWidthScale = floatingWidthScale
+                resizeStartHeightScale = floatingHeightScale
+                resizeStartBottom =
+                    floatingY + keyboardView.height * floatingHeightScale
                 parent?.requestDisallowInterceptTouchEvent(true)
                 true
             }
             MotionEvent.ACTION_MOVE -> {
-                val dist = hypot(
-                    event.rawX - resizeAnchorX, event.rawY - resizeAnchorY
-                )
-                val newScale =
-                    (resizeStartScale * dist / resizeStartDistance).coerceIn(
-                        floatingMinScale, floatingMaxScale
-                    )
-                applyFloatingGeometry(floatingX, floatingY, newScale)
+                val kw = keyboardView.width.toFloat()
+                val kh = keyboardView.height.toFloat()
+                if (kw <= 0f || kh <= 0f) return@OnTouchListener true
+                val newWidthScale =
+                    (resizeStartWidthScale + (event.rawX - resizeStartRawX) / kw)
+                        .coerceIn(floatingMinWidthScale, floatingMaxWidthScale)
+                val newHeightScale =
+                    (resizeStartHeightScale - (event.rawY - resizeStartRawY) / kh)
+                        .coerceIn(floatingMinHeightScale, floatingMaxHeightScale)
+                // Keep the bottom edge fixed while dragging the top-right
+                // handle vertically, so the handle stays under the finger.
+                val newY = resizeStartBottom - kh * newHeightScale
+                applyFloatingGeometry(floatingX, newY, newWidthScale, newHeightScale)
                 true
             }
             MotionEvent.ACTION_UP -> {
@@ -421,7 +430,9 @@ class InputView(
             ) {
                 preedit.ui.root.post {
                     if (floatingMode && floatingGeometryApplied) {
-                        applyFloatingGeometry(floatingX, floatingY, floatingScale)
+                        applyFloatingGeometry(
+                            floatingX, floatingY, floatingWidthScale, floatingHeightScale
+                        )
                     }
                 }
             }
@@ -537,9 +548,15 @@ class InputView(
         val kw = keyboardView.width.toFloat()
         val kh = keyboardView.height.toFloat()
         if (pw <= 0f || ph <= 0f || kw <= 0f || kh <= 0f) return
-        val scale = floatingScalePref.getValue().coerceIn(floatingMinScale, floatingMaxScale)
-        val sw = kw * scale
-        val sh = kh * scale
+        val legacyScale = floatingScalePref.getValue()
+        val widthScale =
+            floatingWidthScalePref.getValue().takeIf { it > 0f } ?: legacyScale
+        val heightScale =
+            floatingHeightScalePref.getValue().takeIf { it > 0f } ?: legacyScale
+        val sx = widthScale.coerceIn(floatingMinWidthScale, floatingMaxWidthScale)
+        val sy = heightScale.coerceIn(floatingMinHeightScale, floatingMaxHeightScale)
+        val sw = kw * sx
+        val sh = kh * sy
         val minX = 0f
         val maxX = max(0f, pw - sw)
         val minY = (floatingHandleHeight + dp(8)).toFloat()
@@ -548,34 +565,38 @@ class InputView(
         val yf = floatingYPref.getValue()
         val x = if (xf < 0f) (minX + maxX) / 2f else xf.coerceIn(0f, 1f) * maxX
         val y = if (yf < 0f) maxY else minY + yf.coerceIn(0f, 1f) * (maxY - minY)
-        applyFloatingGeometry(x, y, scale)
+        applyFloatingGeometry(x, y, sx, sy)
     }
 
-    private fun applyFloatingGeometry(x: Float, y: Float, scale: Float) {
+    private fun applyFloatingGeometry(
+        x: Float, y: Float, widthScale: Float, heightScale: Float
+    ) {
         if (!floatingMode) return
         val pw = width.toFloat()
         val ph = height.toFloat()
         val kw = keyboardView.width.toFloat()
         val kh = keyboardView.height.toFloat()
         if (pw <= 0f || ph <= 0f || kw <= 0f || kh <= 0f) return
-        val s = scale.coerceIn(floatingMinScale, floatingMaxScale)
-        val sw = kw * s
-        val sh = kh * s
+        val sx = widthScale.coerceIn(floatingMinWidthScale, floatingMaxWidthScale)
+        val sy = heightScale.coerceIn(floatingMinHeightScale, floatingMaxHeightScale)
+        val sw = kw * sx
+        val sh = kh * sy
         val minX = 0f
         val maxX = max(0f, pw - sw)
         val minY = (floatingHandleHeight + dp(8)).toFloat()
         val maxY = max(minY, ph - sh - dp(4))
         val cx = x.coerceIn(minX, maxX)
         val cy = y.coerceIn(minY, maxY)
-        floatingScale = s
+        floatingWidthScale = sx
+        floatingHeightScale = sy
         floatingX = cx
         floatingY = cy
         floatingGeometryApplied = true
 
         keyboardView.pivotX = 0f
         keyboardView.pivotY = 0f
-        keyboardView.scaleX = s
-        keyboardView.scaleY = s
+        keyboardView.scaleX = sx
+        keyboardView.scaleY = sy
         keyboardView.translationX = cx
         keyboardView.translationY = cy - (ph - kh)
 
@@ -585,19 +606,21 @@ class InputView(
         resizeHandle.translationX = cx + sw - floatingResizeHandleWidth
         resizeHandle.translationY = handleTop
 
-        updateFloatingPreedit(cx, cy, s)
+        updateFloatingPreedit(cx, cy, sx, sy)
         service.requestInputInsetsUpdate()
     }
 
-    private fun updateFloatingPreedit(cx: Float, cy: Float, scale: Float) {
+    private fun updateFloatingPreedit(
+        cx: Float, cy: Float, widthScale: Float, heightScale: Float
+    ) {
         val root = preedit.ui.root
         val preeditHeight = root.height.toFloat()
         val reserve = floatingHandleHeight + dp(6)
-        val targetTop = cy - reserve - preeditHeight * scale
+        val targetTop = cy - reserve - preeditHeight * heightScale
         root.pivotX = 0f
         root.pivotY = 0f
-        root.scaleX = scale
-        root.scaleY = scale
+        root.scaleX = widthScale
+        root.scaleY = heightScale
         root.translationX = cx
         root.translationY = targetTop - root.top
     }
@@ -609,14 +632,16 @@ class InputView(
         val kw = keyboardView.width.toFloat()
         val kh = keyboardView.height.toFloat()
         if (pw <= 0f || ph <= 0f || kw <= 0f || kh <= 0f) return
-        val sw = kw * floatingScale
-        val sh = kh * floatingScale
+        val sw = kw * floatingWidthScale
+        val sh = kh * floatingHeightScale
         val maxX = max(0f, pw - sw)
         val minY = (floatingHandleHeight + dp(8)).toFloat()
         val maxY = max(minY, ph - sh - dp(4))
         val xf = if (maxX > 0f) floatingX / maxX else 0f
         val yf = if (maxY > minY) (floatingY - minY) / (maxY - minY) else 0f
-        floatingScalePref.setValue(floatingScale)
+        floatingScalePref.setValue((floatingWidthScale + floatingHeightScale) / 2f)
+        floatingWidthScalePref.setValue(floatingWidthScale)
+        floatingHeightScalePref.setValue(floatingHeightScale)
         floatingXPref.setValue(xf.coerceIn(0f, 1f))
         floatingYPref.setValue(yf.coerceIn(0f, 1f))
     }
