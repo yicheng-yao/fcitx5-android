@@ -1,11 +1,20 @@
 diff --git a/im/pinyin/pinyin.cpp b/im/pinyin/pinyin.cpp
-index ee2f5a7..af34fed 100644
+index 7047c16..af34fed 100644
 --- a/im/pinyin/pinyin.cpp
 +++ b/im/pinyin/pinyin.cpp
-@@ -651,6 +651,36 @@ void PinyinEngine::updateUI(InputContext *inputContext) {
+@@ -651,17 +651,43 @@ void PinyinEngine::updateUI(InputContext *inputContext) {
                  auto results = spell()->call<ISpell::hintWithProvider>(
                      "en", SpellProvider::Custom, pyBeforeCursor, engNess);
  
+-                // Our hint doesn't work well with mixed case, so, always put a
+-                // word as is.
+-                if (hasUpper && !pyBeforeCursor.empty()) {
+-                    if (std::find(results.begin(), results.end(),
+-                                  pyBeforeCursor) == results.end()) {
+-                        if (!charutils::isupper(pyBeforeCursor[0])) {
+-                            results.insert(results.begin(), pyBeforeCursor);
+-                        } else {
+-                            results.push_back(pyBeforeCursor);
 +                // The spell dictionary uses edit distance, which can surface
 +                // unrelated English words (for example "yeh" for "deh").
 +                // Only keep candidates that start with the typed letters.
@@ -25,8 +34,8 @@ index ee2f5a7..af34fed 100644
 +                        }
 +                        if (lhs != rhs) {
 +                            return false;
-+                        }
-+                    }
+                         }
+                     }
 +                    return true;
 +                };
 +                results.erase(
@@ -36,6 +45,13 @@ index ee2f5a7..af34fed 100644
 +                                   }),
 +                    results.end());
 +
-                 // Our hint doesn't work well with mixed case, so, always put a
-                 // word as is, and keep the raw text at the first position.
-                 if (hasUpper && !pyBeforeCursor.empty()) {
++                // Our hint doesn't work well with mixed case, so, always put a
++                // word as is, and keep the raw text at the first position.
++                if (hasUpper && !pyBeforeCursor.empty()) {
++                    results.erase(std::remove(results.begin(), results.end(),
++                                              pyBeforeCursor),
++                                  results.end());
++                    results.insert(results.begin(), pyBeforeCursor);
+                 }
+ 
+                 int position = hasUpper ? 0 : 1;

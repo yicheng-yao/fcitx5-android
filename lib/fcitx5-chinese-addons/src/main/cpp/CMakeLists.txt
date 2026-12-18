@@ -58,28 +58,26 @@ set(CMAKE_FIND_PACKAGE_PREFER_CONFIG ON)
 
 # Keep the raw uppercase English input as the first candidate when Caps Lock is on,
 # and drop unrelated English suggestions that don't match the typed letters.
+# Keep both changes in a single patch so the check is idempotent across ABI builds.
 set(PINYIN_UPPERCASE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/fcitx5-chinese-addons")
+set(PINYIN_PATCH "${CMAKE_CURRENT_SOURCE_DIR}/patches/pinyin-uppercase-english.patch")
 find_program(GIT_EXECUTABLE git REQUIRED)
-foreach(PINYIN_PATCH IN ITEMS
-        "${CMAKE_CURRENT_SOURCE_DIR}/patches/pinyin-uppercase-first.patch"
-        "${CMAKE_CURRENT_SOURCE_DIR}/patches/pinyin-english-prefix.patch")
+execute_process(
+    COMMAND "${GIT_EXECUTABLE}" apply --reverse --check "${PINYIN_PATCH}"
+    WORKING_DIRECTORY "${PINYIN_UPPERCASE_SOURCE_DIR}"
+    RESULT_VARIABLE PINYIN_PATCH_ALREADY_APPLIED
+    OUTPUT_QUIET ERROR_QUIET
+)
+if (NOT PINYIN_PATCH_ALREADY_APPLIED EQUAL 0)
     execute_process(
-        COMMAND "${GIT_EXECUTABLE}" apply --reverse --check "${PINYIN_PATCH}"
+        COMMAND "${GIT_EXECUTABLE}" apply "${PINYIN_PATCH}"
         WORKING_DIRECTORY "${PINYIN_UPPERCASE_SOURCE_DIR}"
-        RESULT_VARIABLE PINYIN_PATCH_ALREADY_APPLIED
-        OUTPUT_QUIET ERROR_QUIET
+        RESULT_VARIABLE PINYIN_PATCH_RESULT
     )
-    if (NOT PINYIN_PATCH_ALREADY_APPLIED EQUAL 0)
-        execute_process(
-            COMMAND "${GIT_EXECUTABLE}" apply "${PINYIN_PATCH}"
-            WORKING_DIRECTORY "${PINYIN_UPPERCASE_SOURCE_DIR}"
-            RESULT_VARIABLE PINYIN_PATCH_RESULT
-        )
-        if (NOT PINYIN_PATCH_RESULT EQUAL 0)
-            message(FATAL_ERROR "Failed to apply ${PINYIN_PATCH}")
-        endif()
+    if (NOT PINYIN_PATCH_RESULT EQUAL 0)
+        message(FATAL_ERROR "Failed to apply ${PINYIN_PATCH}")
     endif()
-endforeach()
+endif()
 
 add_subdirectory(fcitx5-chinese-addons)
 # rename to include executable in apk
