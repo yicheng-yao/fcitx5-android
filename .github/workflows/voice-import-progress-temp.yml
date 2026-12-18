@@ -1,4 +1,4 @@
-name: Voice preload optimizations
+name: Apply pending patch
 
 on:
   push:
@@ -19,11 +19,11 @@ jobs:
       - name: Apply patch
         run: |
           set -euo pipefail
-          curl -fsSL 'https://aka.doubaocdn.com/s/PhQ7k7aQ4n' -o /tmp/voice-load-modes.patch
-          git apply --check /tmp/voice-load-modes.patch
-          git apply /tmp/voice-load-modes.patch
+          curl -fsSL 'https://aka.doubaocdn.com/s/1BQUzraod2' -o /tmp/keyboard-icon.patch
+          git apply --check /tmp/keyboard-icon.patch
+          git apply /tmp/keyboard-icon.patch
           git add -A
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'feat: add smart adaptive and resident voice model loading modes'
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'feat: use minimal black and white keyboard app icon'
           git push origin HEAD:master
       - name: Trigger APK build
         env:
