@@ -1,30 +1,16 @@
-name: Apply pending patch
+name: Trigger build
 
 on:
   push:
     branches: [voice-import-progress-20261217]
 
 permissions:
-  contents: write
   actions: write
 
 jobs:
-  apply:
+  trigger:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: master
-          fetch-depth: 0
-      - name: Apply patch
-        run: |
-          set -euo pipefail
-          curl -fsSL 'https://aka.doubaocdn.com/s/wbdlE5gKlF' -o /tmp/release-readiness.patch
-          git apply --check /tmp/release-readiness.patch
-          git apply /tmp/release-readiness.patch
-          git add -A
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'feat: prepare release versioning, branding and compliance'
-          git push origin HEAD:master
       - name: Trigger APK build
         env:
           GH_TOKEN: ${{ github.token }}
