@@ -99,7 +99,8 @@ private:
     AndroidInputContext *activeIC_;
     InputContextCache icCache_;
     std::vector<std::unique_ptr<HandlerTableEntry<EventHandler>>> eventHandlers_;
-    FactoryFor<ImeHandoffState> imeHandoffFactory_;
+    FactoryFor<ImeHandoffState> imeHandoffFactory_{
+        [](InputContext &) { return new ImeHandoffState; }};
     int pagingMode_;
 
     CandidateListCallback candidateListCallback = [](const std::vector<CandidateEntity> &, const int) {};
