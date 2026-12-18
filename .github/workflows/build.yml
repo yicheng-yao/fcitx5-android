@@ -273,7 +273,7 @@ jobs:
           done
           if [ "${RELEASE_MODE}" = "stable" ]; then
             for f in $(find app/build/outputs/bundle/release -name '*.aab' -type f | sort); do
-              cp "$f" "out/ime-${BUILD_VERSION_NAME}-${TARGET_ABI}-release.aab"
+              cp "$f" "out/ime-${BUILD_VERSION_NAME}-release.aab"
             done
             TAG="${GITHUB_REF_NAME}"
             TITLE="简键输入法 ${BUILD_VERSION_NAME}"
