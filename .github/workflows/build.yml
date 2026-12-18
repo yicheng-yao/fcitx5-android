@@ -1,5 +1,5 @@
 # 构建加速：ccache + Gradle build cache + 按需拉取子模块
-name: Build APK
+name: Build & Release
 
 on:
   workflow_dispatch:
@@ -21,7 +21,8 @@ on:
           - all
         default: arm64-v8a
   push:
-    branches: [master]
+    tags:
+      - "v*"
 
 concurrency:
   group: build-${{ github.ref }}-${{ github.event_name }}
@@ -40,6 +41,49 @@ jobs:
         with:
           fetch-depth: 0
           submodules: false
+
+      - name: Resolve build metadata
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            case "${GITHUB_REF_NAME}" in
+              v*) ;;
+              *) echo "Release tag must start with 'v'"; exit 1 ;;
+            esac
+            VERSION_NAME="${GITHUB_REF_NAME#v}"
+            TARGET_VARIANT="release"
+            TARGET_ABI="arm64-v8a"
+            RELEASE_MODE="stable"
+          else
+            VERSION_NAME="0.1.3-fork.${GITHUB_RUN_NUMBER}"
+            TARGET_VARIANT="${{ inputs.variant || 'release' }}"
+            TARGET_ABI="${{ inputs.abi || 'arm64-v8a' }}"
+            RELEASE_MODE="test"
+          fi
+          VERSION_CODE_BASE=$(( 100000 + GITHUB_RUN_NUMBER ))
+          case "$TARGET_VARIANT" in
+            release|debug) ;;
+            *) echo "Unknown variant: $TARGET_VARIANT"; exit 1 ;;
+          esac
+          case "$TARGET_ABI" in
+            arm64-v8a|armeabi-v7a|x86_64|all) ;;
+            *) echo "Unknown ABI: $TARGET_ABI"; exit 1 ;;
+          esac
+          {
+            echo "BUILD_VERSION_NAME=${VERSION_NAME}"
+            echo "BUILD_VERSION_CODE_BASE=${VERSION_CODE_BASE}"
+            echo "TARGET_VARIANT=${TARGET_VARIANT}"
+            echo "TARGET_ABI=${TARGET_ABI}"
+            echo "RELEASE_MODE=${RELEASE_MODE}"
+            echo "RELEASE_VERSION_NAME=${VERSION_NAME}"
+          } >> "$GITHUB_ENV"
+          {
+            echo "## 构建元数据"
+            echo ""
+            echo "- 版本名：${VERSION_NAME}"
+            echo "- versionCode base：${VERSION_CODE_BASE}（ABI 后缀：armeabi-v7a=1 / arm64-v8a=2 / x86=3 / x86_64=4）"
+            echo "- 模式：${RELEASE_MODE} / ${TARGET_VARIANT} / ${TARGET_ABI}"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Checkout required submodules
         run: |
@@ -101,30 +145,26 @@ jobs:
 
       - name: Build
         env:
-          BUILD_VERSION_NAME: 0.1.3-fork.${{ github.run_number }}
           USE_CCACHE: "true"
           SIGN_KEY_BASE64: ${{ secrets.SIGN_KEY_BASE64 }}
           SIGN_KEY_PWD: ${{ secrets.SIGN_KEY_PWD }}
           SIGN_KEY_ALIAS: ${{ secrets.SIGN_KEY_ALIAS }}
         run: |
           set -euo pipefail
-          VARIANT="${{ inputs.variant }}"
-          VARIANT="${VARIANT:-release}"
-          ABI="${{ inputs.abi }}"
-          ABI="${ABI:-arm64-v8a}"
-          case "$VARIANT" in
-            debug) TASK=assembleDebug ;;
-            release) TASK=assembleRelease ;;
-            *) echo "unknown variant: $VARIANT"; exit 1 ;;
-          esac
-          if [ "$ABI" = "all" ]; then
-            ABI_ARG=""
+          if [ "$TARGET_VARIANT" = "debug" ]; then
+            TASKS=(":app:assembleDebug")
           else
-            ABI_ARG="-PbuildABI=$ABI"
+            TASKS=(":app:assembleRelease" ":app:bundleRelease")
           fi
-          echo "task=:app:$TASK abi=${ABI_ARG:-all}"
+          if [ "$TARGET_ABI" = "all" ]; then
+            ABI_ARG=()
+          else
+            ABI_ARG=("-PbuildABI=$TARGET_ABI")
+          fi
+          echo "version=${BUILD_VERSION_NAME} (base ${BUILD_VERSION_CODE_BASE})"
+          echo "tasks=${TASKS[*]} abi=${ABI_ARG[*]:-all}"
           set +e
-          ./gradlew ":app:$TASK" $ABI_ARG --stacktrace 2>&1 | tee /tmp/build.log
+          ./gradlew "${TASKS[@]}" "${ABI_ARG[@]}" --stacktrace 2>&1 | tee /tmp/build.log
           STATUS=${PIPESTATUS[0]}
           set -e
           if [ "$STATUS" -ne 0 ]; then
@@ -155,68 +195,103 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Inspect APK
+      - name: Inspect APK and AAB
         run: |
           set -eu
           SUMMARY="${GITHUB_STEP_SUMMARY}"
           {
-            echo "## APK 清单"
+            echo "## 产物清单"
             echo ""
-            echo "| 文件 | 体积 | SHA-256 | 签名证书 SHA-256 |"
+            echo "| 文件 | 体积 | SHA-256 | 签名 |"
             echo "|---|---|---|---|"
           } >> "$SUMMARY"
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
           echo "apksigner: $APKSIGNER"
-          FOUND=0
-          for f in $(find app/build/outputs/apk -name '*.apk' -type f); do
-            FOUND=1
+          APK_FOUND=0
+          for f in $(find app/build/outputs/apk -name '*.apk' -type f | sort); do
+            APK_FOUND=1
             SIZE=$(du -h "$f" | cut -f1)
             SHA=$(sha256sum "$f" | cut -d' ' -f1)
             if "$APKSIGNER" verify --print-certs "$f" > /tmp/certs.txt 2>&1; then
               FP=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' /tmp/certs.txt | head -1)
-              echo "| $(basename "$f") | $SIZE | `$SHA` | `$FP` |" >> "$SUMMARY"
+              echo "| $(basename "$f") | $SIZE | $SHA | APK 已签名 ($FP) |" >> "$SUMMARY"
               echo "$f OK $SHA $FP"
             else
-              echo "| $(basename "$f") | $SIZE | `$SHA` | **验签失败** |" >> "$SUMMARY"
+              echo "| $(basename "$f") | $SIZE | $SHA | **APK 验签失败** |" >> "$SUMMARY"
               cat /tmp/certs.txt
               echo "::error::APK 未通过签名校验"
               exit 1
             fi
           done
-          [ "$FOUND" = "1" ] || { echo "no apk produced"; exit 1; }
+          [ "$APK_FOUND" = "1" ] || { echo "no apk produced"; exit 1; }
+          AAB_FOUND=0
+          for f in $(find app/build/outputs/bundle/release -name '*.aab' -type f 2>/dev/null | sort); do
+            AAB_FOUND=1
+            SIZE=$(du -h "$f" | cut -f1)
+            SHA=$(sha256sum "$f" | cut -d' ' -f1)
+            if jarsigner -verify "$f" > /tmp/aab-verify.txt 2>&1 && grep -q "jar verified" /tmp/aab-verify.txt; then
+              echo "| $(basename "$f") | $SIZE | $SHA | AAB 已签名 |" >> "$SUMMARY"
+              echo "$f OK $SHA"
+            else
+              echo "| $(basename "$f") | $SIZE | $SHA | **AAB 验签失败** |" >> "$SUMMARY"
+              cat /tmp/aab-verify.txt
+              echo "::error::AAB 未通过签名校验"
+              exit 1
+            fi
+          done
+          if [ "$TARGET_VARIANT" = "release" ] && [ "$AAB_FOUND" != "1" ]; then
+            echo "no aab produced"
+            exit 1
+          fi
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
-          name: app-${{ inputs.variant || 'release' }}-${{ inputs.abi || 'arm64-v8a' }}
-          path: app/build/outputs/apk/**/*.apk
+          name: app-${{ github.run_number }}
+          path: |
+            app/build/outputs/apk/**/*.apk
+            app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
 
-      - name: Publish to release
-        if: ${{ inputs.variant != 'debug' }}
+      - name: Publish GitHub Release
+        if: ${{ !inputs.variant || inputs.variant != 'debug' }}
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: fork-latest
-          VERSION: 0.1.3-fork.${{ github.run_number }}
         run: |
           set -euo pipefail
-          mkdir -p out
-          for f in $(find app/build/outputs/apk/release -name '*.apk' -type f); do
-            cp "$f" "out/ime-${VERSION}-$(basename "$f")"
+          rm -rf out && mkdir -p out
+          for f in $(find app/build/outputs/apk/release -name '*.apk' -type f | sort); do
+            cp "$f" "out/ime-${BUILD_VERSION_NAME}-$(basename "$f")"
           done
-          ls -lh out
-          if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" \
-              --title "最新构建（自动发布）" \
-              --notes "由 GitHub Actions 自动构建并签名。仅用于测试，不是正式版本。" \
-              --prerelease
+          if [ "${RELEASE_MODE}" = "stable" ]; then
+            for f in $(find app/build/outputs/bundle/release -name '*.aab' -type f | sort); do
+              cp "$f" "out/ime-${BUILD_VERSION_NAME}-${TARGET_ABI}-release.aab"
+            done
+            TAG="${GITHUB_REF_NAME}"
+            TITLE="简键输入法 ${BUILD_VERSION_NAME}"
+            NOTES="正式版本 ${BUILD_VERSION_NAME}。包含可安装 APK 与 Google Play 使用的 AAB。"
+            if ! gh release view "$TAG" >/dev/null 2>&1; then
+              gh release create "$TAG" --title "$TITLE" --notes "$NOTES" --latest
+            else
+              gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" --latest
+            fi
+            gh release upload "$TAG" out/* --clobber
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "正式发布页：https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}" >> "$GITHUB_STEP_SUMMARY"
+          else
+            TAG="fork-latest"
+            if ! gh release view "$TAG" >/dev/null 2>&1; then
+              gh release create "$TAG" \
+                --title "最新测试构建（自动发布）" \
+                --notes "由 GitHub Actions 自动构建并签名。仅用于测试，不是正式版本；正式版本请使用 v* 标签发布。" \
+                --prerelease
+            fi
+            # 只保留本次构建的 APK，清掉历史包，避免 release 体积膨胀
+            for a in $(gh release view "$TAG" --json assets --jq '.assets[].name | select(startswith("ime-"))'); do
+              [ -z "$a" ] && continue
+              [ -f "out/$a" ] || gh release delete-asset "$TAG" "$a" -y
+            done
+            gh release upload "$TAG" out/*.apk --clobber
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "测试下载页：https://github.com/${GITHUB_REPOSITORY}/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
           fi
-          # 只保留本次构建的 APK，清掉历史包，避免 release 体积膨胀
-          CURRENT=$(basename out/*.apk)
-          gh release view "$TAG" --json assets --jq '.assets[].name | select(startswith("ime-"))' | while read -r a; do
-            [ -z "$a" ] && continue
-            [ "$a" = "$CURRENT" ] || gh release delete-asset "$TAG" "$a" -y
-          done
-          gh release upload "$TAG" out/*.apk --clobber
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "下载页：https://github.com/${{ github.repository }}/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
