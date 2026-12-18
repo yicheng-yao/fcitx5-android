@@ -6,6 +6,7 @@
 #include <fcitx-utils/charutils.h>
 #include <fcitx/instance.h>
 #include <fcitx/candidatelist.h>
+#include <fcitx/event.h>
 #include <fcitx/inputpanel.h>
 #include <fcitx/userinterfacemanager.h>
 
@@ -13,6 +14,7 @@
 #include "../../../../../lib/fcitx5/src/main/cpp/fcitx5/src/im/keyboard/chardata.h" // dirty but works
 
 #include "androidkeyboard.h"
+#include "../imehandoff.h"
 
 namespace fcitx {
 
@@ -210,11 +212,37 @@ void AndroidKeyboardEngine::setConfig(const RawConfig &config) {
 }
 
 void AndroidKeyboardEngine::activate(const InputMethodEntry &entry, InputContextEvent &event) {
-    FCITX_UNUSED(entry);
     auto *inputContext = event.inputContext();
     wordHintAction_.setChecked(*config_.enableWordHint);
     wordHintAction_.update(inputContext);
     inputContext->statusArea().addAction(StatusGroup::InputMethod, &wordHintAction_);
+
+    auto *handoff = imeHandoffState(inputContext);
+    if (handoff && handoff->pending) {
+        std::string text = std::move(handoff->text);
+        handoff->clear();
+        if (!text.empty()) {
+            auto *state = inputContext->propertyFor(&factory_);
+            state->reset();
+            const bool canUseWordHint =
+                *config_.enableWordHint &&
+                !(*config_.editorControlledWordHint &&
+                  inputContext->capabilityFlags().test(
+                      CapabilityFlag::NoSpellCheck)) &&
+                !inputContext->capabilityFlags().test(CapabilityFlag::Password) &&
+                supportHint(entry.languageCode());
+            if (canUseWordHint && state->buffer_.type(text)) {
+                updateCandidate(entry, inputContext);
+            } else {
+                state->reset();
+                inputContext->commitString(text);
+                inputContext->inputPanel().reset();
+                inputContext->updatePreedit();
+                inputContext->updateUserInterface(
+                    UserInterfaceComponent::InputPanel);
+            }
+        }
+    }
 }
 
 void AndroidKeyboardEngine::deactivate(const InputMethodEntry &entry, InputContextEvent &event) {
@@ -222,6 +250,19 @@ void AndroidKeyboardEngine::deactivate(const InputMethodEntry &entry, InputConte
     // Android would commit composing text when finishing input (we simulate as focus out/in),
     // but not so when switching input method in fcitx
     if (event.type() == EventType::InputContextSwitchInputMethod && inputContext->hasFocus()) {
+        auto &switchEvent =
+            static_cast<InputContextSwitchInputMethodEvent &>(event);
+        auto *handoff = imeHandoffState(inputContext);
+        if (switchEvent.reason() != InputMethodSwitchedReason::CapabilityChanged &&
+            handoff) {
+            auto preedit = preeditWithCursor(inputContext).first;
+            if (!preedit.empty()) {
+                handoff->text = preedit;
+                handoff->pending = true;
+                reset(entry, event);
+                return;
+            }
+        }
         commitBuffer(inputContext);
     }
     reset(entry, event);

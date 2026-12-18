@@ -80,5 +80,8 @@ if (NOT PINYIN_PATCH_ALREADY_APPLIED EQUAL 0)
 endif()
 
 add_subdirectory(fcitx5-chinese-addons)
+# Share the preedit handoff property between pinyin and the Android engines.
+target_include_directories(pinyin PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../../../../app/src/main/cpp")
 # rename to include executable in apk
 set_target_properties(scel2org5 PROPERTIES OUTPUT_NAME libscel2org5.so)

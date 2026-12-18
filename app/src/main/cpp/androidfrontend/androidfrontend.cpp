@@ -319,6 +319,8 @@ AndroidFrontend::AndroidFrontend(Instance *instance)
           icCache_(),
           eventHandlers_(),
           pagingMode_(0) {
+    instance_->inputContextManager().registerProperty(
+            ImeHandoffPropertyName, &imeHandoffFactory_);
     eventHandlers_.emplace_back(instance_->watchEvent(
             EventType::InputContextInputMethodActivated,
             EventWatcherPhase::Default,
@@ -337,6 +339,23 @@ AndroidFrontend::AndroidFrontend(Instance *instance)
                 const auto &reason = static_cast<std::underlying_type<InputMethodSwitchedReason>::type>(e.reason());
                 const std::string &oldIM = e.oldInputMethod();
                 switchInputMethodCallback(reason, oldIM);
+            }
+    ));
+    // If the incoming input method does not understand the handoff state
+    // (for example a table/other IME), commit the raw text so it is not lost.
+    eventHandlers_.emplace_back(instance_->watchEvent(
+            EventType::InputContextSwitchInputMethod,
+            EventWatcherPhase::ReservedLast,
+            [](Event &event) {
+                auto &e = static_cast<InputContextSwitchInputMethodEvent &>(event);
+                auto *inputContext = e.inputContext();
+                auto *handoff = imeHandoffState(inputContext);
+                if (!handoff || !handoff->pending) return;
+                std::string text = std::move(handoff->text);
+                handoff->clear();
+                if (!text.empty()) {
+                    inputContext->commitString(text);
+                }
             }
     ));
     eventHandlers_.emplace_back(instance_->watchEvent(

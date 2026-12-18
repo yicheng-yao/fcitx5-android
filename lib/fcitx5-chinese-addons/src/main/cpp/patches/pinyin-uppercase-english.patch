@@ -1,8 +1,16 @@
 diff --git a/im/pinyin/pinyin.cpp b/im/pinyin/pinyin.cpp
-index 7047c16..af34fed 100644
+index 7047c16..ee17c1a 100644
 --- a/im/pinyin/pinyin.cpp
 +++ b/im/pinyin/pinyin.cpp
-@@ -651,17 +651,43 @@ void PinyinEngine::updateUI(InputContext *inputContext) {
+@@ -12,6 +12,7 @@
+ #include "../../modules/cloudpinyin/cloudpinyin_public.h"
+ #include "config.h"
+ #include "customphrase.h"
++#include "imehandoff.h"
+ #include "notifications_public.h"
+ #include "pinyincandidate.h"
+ #include "pinyinhelper_public.h"
+@@ -651,17 +652,43 @@ void PinyinEngine::updateUI(InputContext *inputContext) {
                  auto results = spell()->call<ISpell::hintWithProvider>(
                      "en", SpellProvider::Custom, pyBeforeCursor, engNess);
  
@@ -55,3 +63,140 @@ index 7047c16..af34fed 100644
                  }
  
                  int position = hasUpper ? 0 : 1;
+@@ -1342,6 +1369,39 @@ void PinyinEngine::activate(const fcitx::InputMethodEntry &entry,
+     state->context_.setUseShuangpin(entry.uniqueName() == "shuangpin");
+     // TODO: use surrouding to re-build context.
+     state->context_.clearContextWords();
++
++    auto *handoff = imeHandoffState(inputContext);
++    if (handoff && handoff->pending) {
++        std::string text = std::move(handoff->text);
++        handoff->clear();
++        if (!text.empty()) {
++            bool validPinyin = true;
++            for (unsigned char c : text) {
++                if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
++                      c == '\'')) {
++                    validPinyin = false;
++                    break;
++                }
++            }
++            state->mode_ = PinyinMode::Normal;
++            state->predictWords_.reset();
++            state->context_.clear();
++            state->context_.clearContextWords();
++            if (validPinyin && state->context_.type(text)) {
++                state->keyReleased_ = -1;
++                state->keyReleasedIndex_ = -2;
++                updateUI(inputContext);
++            } else {
++                inputContext->commitString(text);
++                state->context_.clear();
++                state->context_.clearContextWords();
++                inputContext->inputPanel().reset();
++                inputContext->updatePreedit();
++                inputContext->updateUserInterface(
++                    UserInterfaceComponent::InputPanel);
++            }
++        }
++    }
+ }
+ 
+ void PinyinEngine::deactivate(const fcitx::InputMethodEntry &entry,
+@@ -1376,6 +1436,33 @@ void PinyinEngine::deactivate(const fcitx::InputMethodEntry &entry,
+             inputContext->commitString(state->context_.sentence());
+             break;
+         }
++        case SwitchInputMethodBehavior::HandOff: {
++            auto &switchEvent =
++                static_cast<InputContextSwitchInputMethodEvent &>(event);
++            if (switchEvent.reason() ==
++                InputMethodSwitchedReason::CapabilityChanged) {
++                // Never carry input into a password or otherwise restricted
++                // field.
++                break;
++            }
++            auto *handoff = imeHandoffState(inputContext);
++            if (!handoff) {
++                inputContext->commitString(preeditCommitString(inputContext));
++                break;
++            }
++            const auto selected = state->context_.selectedSentence();
++            const auto raw =
++                state->context_.userInput().substr(
++                    state->context_.selectedLength());
++            if (!selected.empty()) {
++                inputContext->commitString(selected);
++            }
++            if (!raw.empty()) {
++                handoff->text = raw;
++                handoff->pending = true;
++            }
++            break;
++        }
+         case SwitchInputMethodBehavior::Clear:
+             break;
+         }
+diff --git a/im/pinyin/pinyin.h b/im/pinyin/pinyin.h
+index d96fc1c..5fedb54 100644
+--- a/im/pinyin/pinyin.h
++++ b/im/pinyin/pinyin.h
+@@ -79,11 +79,17 @@ private:
+     bool hidden_ = false;
+ };
+ 
+-enum class SwitchInputMethodBehavior { Clear, CommitPreedit, CommitDefault };
++enum class SwitchInputMethodBehavior {
++    Clear,
++    CommitPreedit,
++    CommitDefault,
++    HandOff
++};
+ 
+ FCITX_CONFIG_ENUM_NAME_WITH_I18N(SwitchInputMethodBehavior, N_("Clear"),
+                                  N_("Commit current preedit"),
+-                                 N_("Commit default selection"))
++                                 N_("Commit default selection"),
++                                 N_("Keep preedit for next input method"))
+ 
+ enum class ShuangpinProfileEnum {
+     Ziranma,
+@@ -233,7 +239,7 @@ FCITX_CONFIGURATION(
+                          SwitchInputMethodBehaviorI18NAnnotation>
+         switchInputMethodBehavior{this, "SwitchInputMethodBehavior",
+                                   _("Action when switching input method"),
+-                                  SwitchInputMethodBehavior::CommitPreedit};
++                                  SwitchInputMethodBehavior::HandOff};
+     Option<bool> learning{this, "Learning", _("Learning"), true};
+     KeyListOption forgetWord{this,
+                              "ForgetWord",
+diff --git a/po/zh_CN.po b/po/zh_CN.po
+index 9e0c501..a9f939d 100644
+--- a/po/zh_CN.po
++++ b/po/zh_CN.po
+@@ -503,6 +503,10 @@ msgstr "提交当前预编辑"
+ msgid "Commit default selection"
+ msgstr "提交默认选择"
+ 
++#: im/pinyin/pinyin.h:89
++msgid "Keep preedit for next input method"
++msgstr "保留预编辑交给下一个输入法"
++
+ #: im/pinyin/pinyin.h:104
+ msgid "GB Standard"
+ msgstr "国标"
+diff --git a/po/zh_TW.po b/po/zh_TW.po
+index b5c003e..4c0d93d 100644
+--- a/po/zh_TW.po
++++ b/po/zh_TW.po
+@@ -505,6 +505,10 @@ msgstr "提交目前預編輯"
+ msgid "Commit default selection"
+ msgstr "提交預設選擇"
+ 
++#: im/pinyin/pinyin.h:89
++msgid "Keep preedit for next input method"
++msgstr "保留預編輯交給下一個輸入法"
++
+ #: im/pinyin/pinyin.h:104
+ msgid "GB Standard"
+ msgstr ""

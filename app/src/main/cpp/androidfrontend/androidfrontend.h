@@ -12,6 +12,7 @@
 
 #include "androidfrontend_public.h"
 #include "inputcontextcache.h"
+#include "../imehandoff.h"
 
 namespace fcitx {
 
@@ -98,6 +99,7 @@ private:
     AndroidInputContext *activeIC_;
     InputContextCache icCache_;
     std::vector<std::unique_ptr<HandlerTableEntry<EventHandler>>> eventHandlers_;
+    FactoryFor<ImeHandoffState> imeHandoffFactory_;
     int pagingMode_;
 
     CandidateListCallback candidateListCallback = [](const std::vector<CandidateEntity> &, const int) {};
