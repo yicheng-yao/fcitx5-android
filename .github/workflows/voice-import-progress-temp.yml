@@ -19,11 +19,11 @@ jobs:
       - name: Apply patch
         run: |
           set -euo pipefail
-          curl -fsSL 'https://aka.doubaocdn.com/s/A5hkxsZP8W' -o /tmp/release-readiness.patch
+          curl -fsSL 'https://aka.doubaocdn.com/s/wbdlE5gKlF' -o /tmp/release-readiness.patch
           git apply --check /tmp/release-readiness.patch
           git apply /tmp/release-readiness.patch
           git add -A
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'feat: prepare release versioning, workflow and branding'
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'feat: prepare release versioning, branding and compliance'
           git push origin HEAD:master
       - name: Trigger APK build
         env:
