@@ -12,4 +12,10 @@
     <exclude
         domain="file"
         path="README.md" />
+    <exclude
+        domain="database"
+        path="." />
+    <exclude
+        domain="sharedpref"
+        path="." />
 </full-backup-content>

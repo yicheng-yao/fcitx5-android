@@ -23,7 +23,10 @@ object Versions {
     val supportedABIs = setOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
     const val fallbackABI = "arm64-v8a"
 
-    fun calculateVersionCode(abi: String = fallbackABI): Int {
+    fun calculateVersionCode(
+        abi: String = fallbackABI,
+        versionCodeBase: Int = baseVersionCode
+    ): Int {
         val abiId = when (abi) {
             "armeabi-v7a" -> 1
             "arm64-v8a" -> 2
@@ -31,6 +34,6 @@ object Versions {
             "x86_64" -> 4
             else -> 0
         }
-        return baseVersionCode * 10 + abiId
+        return versionCodeBase * 10 + abiId
     }
 }

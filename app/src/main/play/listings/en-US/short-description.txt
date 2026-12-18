@@ -1,1 +1,1 @@
-Fcitx5 input method framework and engines ported to Android
+Simple offline Pinyin and English keyboard with local voice input

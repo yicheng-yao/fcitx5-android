@@ -1,27 +1,16 @@
-<b>Supported languages</b>
-<ul>
-<li>English (with spellcheck)</li>
-<li>Chinese
-  <ul>
-  <li>Pinyin, Shuangpin, Wubi, Cangjie and custom tables (built-in)</li>
-  <li>Zhuyin/Bopomofo (via Chewing Plugin)</li>
-  <li>Jyutping (via Jyutping Plugin)</li>
-  </ul>
-</li>
-<li>Vietnamese (via on UniKey Plugin, supports Telex, VNI and VIQR)</li>
-<li>Japanese (via Anthy Plugin)</li>
-<li>Korean (via Hangul Plugin)</li>
-<li>Sinhala (via Sayura Plugin)</li>
-<li>Thai (via Thai Plugin)
-<li>Generic (via RIME Plugin, supports importing custom schemas)</li>
-</ul>
+<b>Jianjian Input Method</b>
+<p>A personal fork of Fcitx5 for Android focused on a clean, offline and customizable typing experience.</p>
 <b>Features</b>
 <ul>
-<li>Virtual Keyboard (layout not customizable yet)</li>
-<li>Expandable candidate view</li>
-<li>Clipboard management (plain text only)</li>
-<li>Theming (custom color scheme and background image)</li>
-<li>Popup preview on key press</li>
-<li>Long press popup keyboard for convenient symbol input</li>
-<li>Symbol and Emoji picker</li>
+<li>Built-in Pinyin and English keyboards</li>
+<li>Offline voice input by holding Space; models are downloaded by the user and imported via the system file picker</li>
+<li>Voice model loading modes: Off, Smart adaptive, and Resident</li>
+<li>Customizable secondary symbols and long-press symbols with a sortable symbol library</li>
+<li>Candidate style, haptic feedback and theme settings</li>
+<li>Clipboard history and punctuation panel</li>
+<li>Adaptive icon and Android 13+ monochrome themed icon</li>
 </ul>
+<b>Privacy</b>
+<p>The app does not request the INTERNET permission and contains no ads, analytics SDK or account login. Voice recognition runs on-device, and data such as clipboard history stays local. Cloud backup and device transfer exclude app databases and preferences.</p>
+<b>Open source</b>
+<p>This project is based on Fcitx5 for Android and is licensed under LGPL-2.1-or-later and other upstream licenses. Source code and third-party notices are available in the GitHub repository.</p>

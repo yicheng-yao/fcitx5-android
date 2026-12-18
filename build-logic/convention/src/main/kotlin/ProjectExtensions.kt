@@ -46,6 +46,18 @@ val Project.buildVersionName
         runCmd("git describe --tags --long --always", Versions.baseVersionName)
     }
 
+val Project.buildVersionCodeBase: Int
+    get() {
+        val raw = epn("BUILD_VERSION_CODE_BASE", "buildVersionCodeBase")
+            ?: return Versions.baseVersionCode
+        val value = raw.toIntOrNull()
+            ?: error("BUILD_VERSION_CODE_BASE/buildVersionCodeBase must be an integer, got: $raw")
+        require(value in 1..200_000_000) {
+            "Version code base out of range: $value"
+        }
+        return value
+    }
+
 val Project.buildCommitHash
     get() = ep("BUILD_COMMIT_HASH", "buildCommitHash") {
         runCmd("git rev-parse HEAD", "N/A")
