@@ -345,7 +345,7 @@ AndroidFrontend::AndroidFrontend(Instance *instance)
     // (for example a table/other IME), commit the raw text so it is not lost.
     eventHandlers_.emplace_back(instance_->watchEvent(
             EventType::InputContextSwitchInputMethod,
-            EventWatcherPhase::ReservedLast,
+            EventWatcherPhase::PostInputMethod,
             [](Event &event) {
                 auto &e = static_cast<InputContextSwitchInputMethodEvent &>(event);
                 auto *inputContext = e.inputContext();
