@@ -1,0 +1,45 @@
+name: Rename app back to Input Method and build
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - rename98.trigger
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  rename:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: master
+
+      - name: Rename and trigger build
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('app/build.gradle.kts')
+          s = p.read_text()
+          s = s.replace('resValue("string", "app_name", "简键输入法")', 'resValue("string", "app_name", "输入法")')
+          s = s.replace('resValue("string", "app_name", "简键输入法 (调试)")', 'resValue("string", "app_name", "输入法 (调试)")')
+          assert '简键输入法' not in s
+          p.write_text(s)
+          PY
+          git diff -- app/build.gradle.kts
+          rm -f rename98.trigger .github/workflows/rename98.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "fix: restore app and input method name to 输入法"
+          git push origin HEAD:master
+          sleep 5
+          gh workflow run build.yml --ref master -f variant=release -f abi=arm64-v8a
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
