@@ -13,6 +13,7 @@ import splitties.views.dsl.constraintlayout.before
 import splitties.views.dsl.constraintlayout.centerVertically
 import splitties.views.dsl.constraintlayout.constraintLayout
 import splitties.views.dsl.constraintlayout.endOfParent
+import splitties.views.dsl.constraintlayout.endToStartOf
 import splitties.views.dsl.constraintlayout.lParams
 import splitties.views.dsl.constraintlayout.startOfParent
 import splitties.views.dsl.core.Ui
@@ -25,10 +26,16 @@ class CandidateUi(override val ctx: Context, theme: Theme, private val horizonta
         visibility = View.INVISIBLE
     }
 
+    val hideKeyboardButton = ToolButton(ctx, R.drawable.ic_baseline_arrow_drop_down_24, theme)
+
     override val root = ctx.constraintLayout {
-        add(expandButton, lParams(dp(40)) {
+        add(hideKeyboardButton, lParams(dp(40)) {
             centerVertically()
             endOfParent()
+        })
+        add(expandButton, lParams(dp(40)) {
+            centerVertically()
+            endToStartOf(hideKeyboardButton)
         })
         add(horizontalView, lParams {
             centerVertically()

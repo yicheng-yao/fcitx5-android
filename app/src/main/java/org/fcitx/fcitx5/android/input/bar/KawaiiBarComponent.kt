@@ -342,6 +342,12 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
                 swipeThresholdY = dp(HEIGHT.toFloat())
                 onGestureListener = swipeDownExpandCallback
             }
+            hideKeyboardButton.apply {
+                setOnClickListener(hideKeyboardCallback)
+                swipeEnabled = true
+                swipeThresholdY = dp(HEIGHT.toFloat())
+                onGestureListener = swipeDownExpandCallback
+            }
         }
     }
 
@@ -509,11 +515,26 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         voiceInputSubtype = InputMethodUtil.findVoiceSubtype(preferredVoiceInput)
         val shouldShowVoiceInput =
             showVoiceInputButton && voiceInputSubtype != null && !capFlags.has(CapabilityFlag.Password)
-        idleUi.setHideKeyboardIsVoiceInput(
-            shouldShowVoiceInput,
+        val hideKeyboardAction =
             if (shouldShowVoiceInput) switchToVoiceInputCallback else hideKeyboardCallback
-        )
+        idleUi.setHideKeyboardIsVoiceInput(shouldShowVoiceInput, hideKeyboardAction)
+        setHideKeyboardButtonState(candidateUi.hideKeyboardButton, shouldShowVoiceInput, hideKeyboardAction)
         evalIdleUiState()
+    }
+
+    private fun setHideKeyboardButtonState(
+        button: ToolButton,
+        isVoiceInput: Boolean,
+        callback: View.OnClickListener
+    ) {
+        if (isVoiceInput) {
+            button.setIcon(R.drawable.ic_baseline_keyboard_voice_24)
+            button.contentDescription = context.getString(R.string.switch_to_voice_input)
+        } else {
+            button.setIcon(R.drawable.ic_baseline_arrow_drop_down_24)
+            button.contentDescription = context.getString(R.string.hide_keyboard)
+        }
+        button.setOnClickListener(callback)
     }
 
     override fun onPreeditEmptyStateUpdate(empty: Boolean) {
