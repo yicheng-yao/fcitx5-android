@@ -1,0 +1,76 @@
+name: Diagnose handoff build
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - diag.b64
+
+permissions:
+  contents: write
+
+jobs:
+  diag:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: master
+
+      - name: Init submodules
+        run: |
+          set -euo pipefail
+          rm -f diag.b64
+          git submodule update --init --recursive --depth 1 -- \
+            lib/fcitx5/src/main/cpp/fcitx5 \
+            lib/fcitx5/src/main/cpp/prebuilt \
+            lib/fcitx5-lua/src/main/cpp/fcitx5-lua \
+            lib/libime/src/main/cpp/libime \
+            lib/fcitx5-chinese-addons/src/main/cpp/fcitx5-chinese-addons
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install NDK and CMake
+        run: sdkmanager --install "cmake;3.31.6" "ndk;28.0.13004108"
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y extra-cmake-modules gettext ccache
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Run build and publish log
+        env:
+          USE_CCACHE: "true"
+          SIGN_KEY_BASE64: ${{ secrets.SIGN_KEY_BASE64 }}
+          SIGN_KEY_PWD: ${{ secrets.SIGN_KEY_PWD }}
+          SIGN_KEY_ALIAS: ${{ secrets.SIGN_KEY_ALIAS }}
+        run: |
+          set +e
+          ./gradlew :app:assembleRelease -PbuildABI=arm64-v8a --stacktrace > /tmp/diag.log 2>&1
+          status=$?
+          set -e
+          {
+            echo "status=${status}"
+            echo '--- matches ---'
+            grep -nE "error:|patch failed|CMake Error|FAILURE:|What went wrong|> Task .* FAILED" /tmp/diag.log | tail -120 || true
+            echo '--- tail ---'
+            tail -n 160 /tmp/diag.log
+          } > diag.log
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f diag.log
+          git commit -m "ci: handoff diagnostic build log" || true
+          git push -f origin HEAD:refs/heads/handoff-diag-log || true
+          exit $status
