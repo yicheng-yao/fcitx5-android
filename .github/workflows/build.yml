@@ -151,38 +151,46 @@ jobs:
           SIGN_KEY_ALIAS: ${{ secrets.SIGN_KEY_ALIAS }}
         run: |
           set -euo pipefail
-          if [ "$TARGET_VARIANT" = "debug" ]; then
-            TASKS=(":app:assembleDebug")
-          else
-            TASKS=(":app:assembleRelease" ":app:bundleRelease")
-          fi
+          : > /tmp/build.log
           if [ "$TARGET_ABI" = "all" ]; then
             ABI_ARG=()
           else
             ABI_ARG=("-PbuildABI=$TARGET_ABI")
           fi
           echo "version=${BUILD_VERSION_NAME} (base ${BUILD_VERSION_CODE_BASE})"
-          echo "tasks=${TASKS[*]} abi=${ABI_ARG[*]:-all}"
-          set +e
-          ./gradlew "${TASKS[@]}" "${ABI_ARG[@]}" --stacktrace 2>&1 | tee /tmp/build.log
-          STATUS=${PIPESTATUS[0]}
-          set -e
-          if [ "$STATUS" -ne 0 ]; then
-            {
-              echo "## Build failed diagnostics"
-              echo '```text'
-              grep -E "^e: |^w: .*error|^> Task .* FAILED|What went wrong|^FAILURE:|error:" /tmp/build.log | tail -100 || true
-              echo '```'
-              echo "### Tail"
-              echo '```text'
-              tail -80 /tmp/build.log
-              echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
-            cp /tmp/build.log build-error.log
-            git add -f build-error.log
-            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "ci: build error log"
-            git push -f origin HEAD:refs/heads/ci-log || true
-            exit "$STATUS"
+          run_gradle() {
+            local task="$1"; shift
+            echo "gradle: $task $*"
+            set +e
+            ./gradlew "$task" "$@" --stacktrace 2>&1 | tee -a /tmp/build.log
+            local status=${PIPESTATUS[0]}
+            set -e
+            if [ "$status" -ne 0 ]; then
+              {
+                echo "## Build failed diagnostics"
+                echo '```text'
+                grep -E "^e: |^w: .*error|^> Task .* FAILED|What went wrong|^FAILURE:|error:" /tmp/build.log | tail -100 || true
+                echo '```'
+                echo "### Tail"
+                echo '```text'
+                tail -80 /tmp/build.log
+                echo '```'
+              } >> "$GITHUB_STEP_SUMMARY"
+              cp /tmp/build.log build-error.log
+              git add -f build-error.log
+              git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "ci: build error log"
+              git push -f origin HEAD:refs/heads/ci-log || true
+              exit "$status"
+            fi
+          }
+          if [ "$TARGET_VARIANT" = "debug" ]; then
+            run_gradle :app:assembleDebug "${ABI_ARG[@]}"
+          else
+            # assembleRelease 与 bundleRelease 不能在同一 Gradle 调用中执行：
+            # bundle 会禁用 APK 的 ABI split，导致 release 构建尝试所有 ABI。
+            run_gradle :app:assembleRelease "${ABI_ARG[@]}"
+            # AAB 构建时不传 buildABI，让所有模块统一构建全部支持的 ABI。
+            run_gradle :app:bundleRelease
           fi
 
       - name: Show ccache stats
