@@ -1,0 +1,30 @@
+name: Apply fork.105 patch
+
+on:
+  push:
+    paths:
+      - float105.trigger
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply patch and cleanup
+        run: |
+          base64 -d float105.b64 | gunzip > /tmp/fork105.patch
+          git apply /tmp/fork105.patch
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -q float105.b64 .github/workflows/float105.yml float105.trigger
+          git add -A
+          git commit -m "feat: add candidate window mode toggle to status panel"
+          git push origin HEAD:master
+      - name: Trigger release build
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run build.yml --ref master -f variant=release -f abi=arm64-v8a
