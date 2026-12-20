@@ -7,6 +7,9 @@
     <string name="current_input_method_settings">当前输入法设置</string>
     <string name="keyboard_mode_fullscreen">全屏</string>
     <string name="keyboard_mode_floating">悬浮</string>
+    <string name="candidate_mode_system">系统默认</string>
+    <string name="candidate_mode_auto">跟随设备</string>
+    <string name="candidate_mode_disabled">禁用</string>
     <string name="add_input_method">添加输入法</string>
     <string name="addons">附加组件</string>
     <string name="conf">配置</string>

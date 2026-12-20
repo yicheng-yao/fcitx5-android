@@ -17,6 +17,9 @@ sealed class StatusAreaEntry(
     class KeyboardMode(label: String, icon: Int, active: Boolean) :
         StatusAreaEntry(label, icon, active)
 
+    class CandidatesMode(label: String, icon: Int, active: Boolean) :
+        StatusAreaEntry(label, icon, active)
+
     class Fcitx(val action: Action, label: String, icon: Int, active: Boolean) :
         StatusAreaEntry(label, icon, active)
 

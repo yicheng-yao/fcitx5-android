@@ -7,6 +7,9 @@
     <string name="current_input_method_settings">Current input method settings</string>
     <string name="keyboard_mode_fullscreen">Full screen</string>
     <string name="keyboard_mode_floating">Floating</string>
+    <string name="candidate_mode_system">System</string>
+    <string name="candidate_mode_auto">Follow device</string>
+    <string name="candidate_mode_disabled">Disabled</string>
     <string name="add_input_method">Add Input Method</string>
     <string name="addons">Addons</string>
     <string name="conf">Configuration</string>
