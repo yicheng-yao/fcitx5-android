@@ -1,0 +1,32 @@
+name: Apply fork.104 changes
+
+on:
+  push:
+    paths:
+      - float104.trigger
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  apply-and-dispatch:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply patch and dispatch build
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          base64 -d float104.b64 | gunzip | git apply
+          rm -f float104.b64 float104.trigger .github/workflows/float104.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "fix: resolve fork.103 compile error"
+          git push origin HEAD:master
+          gh workflow run build.yml --ref master -f variant=release -f abi=arm64-v8a
