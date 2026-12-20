@@ -27,7 +27,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.fcitx.fcitx5.android.R
-import org.fcitx.fcitx5.android.core.Action
 import org.fcitx.fcitx5.android.core.CapabilityFlag
 import org.fcitx.fcitx5.android.core.CapabilityFlags
 import org.fcitx.fcitx5.android.core.FcitxEvent.CandidateListEvent
@@ -540,11 +539,6 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
 
     override fun onPreeditEmptyStateUpdate(empty: Boolean) {
         barStateMachine.push(PreeditUpdated, PreeditEmpty to empty)
-    }
-
-    override fun onStatusAreaUpdate(actions: Array<Action>) {
-        idleUi.buttonsUi.moreButton.visibility =
-            if (actions.isEmpty()) View.GONE else View.VISIBLE
     }
 
     override fun onCandidateUpdate(data: CandidateListEvent.Data) {

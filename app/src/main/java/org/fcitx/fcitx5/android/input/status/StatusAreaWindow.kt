@@ -7,6 +7,7 @@ package org.fcitx.fcitx5.android.input.status
 import android.os.Build
 import android.view.View
 import android.widget.PopupMenu
+import androidx.annotation.Keep
 import androidx.core.text.buildSpannedString
 import androidx.core.text.color
 import androidx.lifecycle.lifecycleScope
@@ -15,6 +16,8 @@ import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.core.Action
 import org.fcitx.fcitx5.android.daemon.FcitxConnection
 import org.fcitx.fcitx5.android.daemon.launchOnReady
+import org.fcitx.fcitx5.android.data.prefs.AppPrefs
+import org.fcitx.fcitx5.android.data.prefs.ManagedPreference
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
 import org.fcitx.fcitx5.android.input.FcitxInputMethodService
 import org.fcitx.fcitx5.android.input.bar.ui.ToolButton
@@ -41,6 +44,12 @@ class StatusAreaWindow : InputWindow.ExtendedInputWindow<StatusAreaWindow>(),
     private val service: FcitxInputMethodService by manager.inputMethodService()
     private val fcitx: FcitxConnection by manager.fcitx()
     private val theme by manager.theme()
+    private val floatingKeyboardPref = AppPrefs.getInstance().keyboard.floatingKeyboard
+    private var statusAreaActions: Array<Action> = emptyArray()
+
+    @Keep
+    private val onFloatingKeyboardChangeListener =
+        ManagedPreference.OnChangeListener<Boolean> { _, _ -> updateEntries() }
 
     private fun activateAction(action: Action) {
         fcitx.launchOnReady {
@@ -54,6 +63,9 @@ class StatusAreaWindow : InputWindow.ExtendedInputWindow<StatusAreaWindow>(),
         object : StatusAreaAdapter() {
             override fun onItemClick(view: View, entry: StatusAreaEntry) {
                 when (entry) {
+                    is StatusAreaEntry.KeyboardMode -> {
+                        floatingKeyboardPref.setValue(!floatingKeyboardPref.getValue())
+                    }
                     is StatusAreaEntry.Fcitx -> {
                         val actions = entry.action.menu
                         if (actions.isNullOrEmpty()) {
@@ -97,7 +109,6 @@ class StatusAreaWindow : InputWindow.ExtendedInputWindow<StatusAreaWindow>(),
                         popupMenu = popup
                         popup.show()
                     }
-                    else -> {}
                 }
             }
 
@@ -117,8 +128,24 @@ class StatusAreaWindow : InputWindow.ExtendedInputWindow<StatusAreaWindow>(),
         }
     }
 
+    private fun updateEntries() {
+        val floating = floatingKeyboardPref.getValue()
+        val keyboardModeEntry = StatusAreaEntry.KeyboardMode(
+            context.getString(
+                if (floating) R.string.keyboard_mode_floating
+                else R.string.keyboard_mode_fullscreen
+            ),
+            R.drawable.ic_baseline_keyboard_24,
+            floating
+        )
+        adapter.entries = Array(statusAreaActions.size) {
+            StatusAreaEntry.fromAction(statusAreaActions[it])
+        } + arrayOf(keyboardModeEntry)
+    }
+
     override fun onStatusAreaUpdate(actions: Array<Action>) {
-        adapter.entries = Array(actions.size) { StatusAreaEntry.fromAction(actions[it]) }
+        statusAreaActions = actions
+        updateEntries()
     }
 
     override fun onCreateView() = view
@@ -139,6 +166,7 @@ class StatusAreaWindow : InputWindow.ExtendedInputWindow<StatusAreaWindow>(),
     override fun onCreateBarExtension() = barExtension
 
     override fun onAttached() {
+        floatingKeyboardPref.registerOnChangeListener(onFloatingKeyboardChangeListener)
         fcitx.launchOnReady {
             val data = it.statusArea()
             service.lifecycleScope.launch {
@@ -148,6 +176,7 @@ class StatusAreaWindow : InputWindow.ExtendedInputWindow<StatusAreaWindow>(),
     }
 
     override fun onDetached() {
+        floatingKeyboardPref.unregisterOnChangeListener(onFloatingKeyboardChangeListener)
         popupMenu?.dismiss()
         popupMenu = null
     }

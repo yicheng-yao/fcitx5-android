@@ -14,15 +14,8 @@ sealed class StatusAreaEntry(
     val icon: Int,
     val active: Boolean
 ) {
-    class Android(label: String, icon: Int, val type: Type) :
-        StatusAreaEntry(label, icon, false) {
-        enum class Type {
-            InputMethod,
-            ReloadConfig,
-            Keyboard,
-            ThemeList
-        }
-    }
+    class KeyboardMode(label: String, icon: Int, active: Boolean) :
+        StatusAreaEntry(label, icon, active)
 
     class Fcitx(val action: Action, label: String, icon: Int, active: Boolean) :
         StatusAreaEntry(label, icon, active)
