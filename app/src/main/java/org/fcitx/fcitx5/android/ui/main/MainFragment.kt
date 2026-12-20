@@ -29,6 +29,7 @@ import org.fcitx.fcitx5.android.utils.addCategory
 import org.fcitx.fcitx5.android.utils.addPreference
 import org.fcitx.fcitx5.android.utils.item
 import org.fcitx.fcitx5.android.utils.navigateWithAnim
+import org.fcitx.fcitx5.android.utils.setup
 
 class MainFragment : PaddingPreferenceFragment() {
 
@@ -97,9 +98,10 @@ class MainFragment : PaddingPreferenceFragment() {
         preferenceScreen = preferenceManager.createPreferenceScreen(requireContext()).apply {
             val ctx = requireContext()
             val currentIme = Preference(ctx).apply {
-                title = ctx.getString(R.string.current_input_method_settings)
-                icon = R.drawable.ic_baseline_language_24
-                setOnClickListener {
+                setup(
+                    title = ctx.getString(R.string.current_input_method_settings),
+                    icon = R.drawable.ic_baseline_language_24
+                ) {
                     lifecycleScope.launch {
                         val entry = viewModel.fcitx.runOnReady { currentIme() }
                         AppUtil.launchMainToInputMethodConfig(

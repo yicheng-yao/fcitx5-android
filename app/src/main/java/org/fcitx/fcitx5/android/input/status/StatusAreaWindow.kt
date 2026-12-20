@@ -97,6 +97,7 @@ class StatusAreaWindow : InputWindow.ExtendedInputWindow<StatusAreaWindow>(),
                         popupMenu = popup
                         popup.show()
                     }
+                    else -> {}
                 }
             }
 
