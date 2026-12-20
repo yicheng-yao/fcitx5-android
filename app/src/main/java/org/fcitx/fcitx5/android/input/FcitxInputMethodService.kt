@@ -96,6 +96,8 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
      */
     private var lastMetaState: Int = 0
 
+    private var pendingShiftTap: KeyEvent? = null
+
     private lateinit var pkgNameCache: PackageNameCache
 
     private lateinit var decorView: View
@@ -711,6 +713,90 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     override fun onEvaluateFullscreenMode() = false
 
+    private fun isShiftKey(event: KeyEvent) =
+        event.keyCode == KeyEvent.KEYCODE_SHIFT_LEFT ||
+                event.keyCode == KeyEvent.KEYCODE_SHIFT_RIGHT
+
+    private fun hasNonShiftModifier(event: KeyEvent) =
+        event.isCtrlPressed || event.isAltPressed || event.isMetaPressed
+
+    private fun resetShiftTapState() {
+        pendingShiftTap = null
+    }
+
+    private fun flushPendingShiftTap() {
+        val pending = pendingShiftTap ?: return
+        pendingShiftTap = null
+        forwardKeyEvent(pending)
+    }
+
+    /**
+     * Pressing and releasing Shift alone on a hardware keyboard toggles between
+     * the pinyin and English input methods. Shift used together with another
+     * key is treated as a normal modifier and left untouched.
+     *
+     * A standalone Shift down event is held back until we know whether it is
+     * part of a key combination. This prevents fcitx's own AltTriggerKey
+     * handling from toggling the input method twice.
+     *
+     * @return true if the event is consumed
+     */
+    private fun handleShiftKeyDown(event: KeyEvent): Boolean {
+        if (!isShiftKey(event)) {
+            flushPendingShiftTap()
+            return false
+        }
+        if (pendingShiftTap == null && event.repeatCount == 0 && !hasNonShiftModifier(event)) {
+            pendingShiftTap = event
+            return true
+        }
+        // Shift repeat, a second Shift key, or Shift in a key combination
+        flushPendingShiftTap()
+        return false
+    }
+
+    /**
+     * @return true if the event is consumed
+     */
+    private fun handleShiftKeyUp(event: KeyEvent): Boolean {
+        if (!isShiftKey(event)) {
+            flushPendingShiftTap()
+            return false
+        }
+        val pending = pendingShiftTap
+        if (pending != null && event.keyCode == pending.keyCode) {
+            pendingShiftTap = null
+            if (!hasNonShiftModifier(event)) {
+                togglePinyinEnglish()
+                return true
+            }
+            forwardKeyEvent(pending)
+            return false
+        }
+        flushPendingShiftTap()
+        return false
+    }
+
+    private fun togglePinyinEnglish() {
+        postFcitxJob {
+            val enabled = enabledIme()
+            val pinyin = enabled.firstOrNull {
+                it.uniqueName == "pinyin" || it.addon == "pinyin"
+            }
+            val english = enabled.firstOrNull { it.uniqueName == "keyboard-us" }
+            if (pinyin != null && english != null) {
+                val target = if (currentIme().uniqueName == pinyin.uniqueName) {
+                    english
+                } else {
+                    pinyin
+                }
+                activateIme(target.uniqueName)
+            } else {
+                toggleIme()
+            }
+        }
+    }
+
     private fun forwardKeyEvent(event: KeyEvent): Boolean {
         // reason to use a self increment index rather than timestamp:
         // KeyUp and KeyDown events actually can happen on the same time
@@ -737,10 +823,12 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             }
             forceShowSelf()
         }
+        if (handleShiftKeyDown(event)) return true
         return forwardKeyEvent(event) || super.onKeyDown(keyCode, event)
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (handleShiftKeyUp(event)) return true
         return forwardKeyEvent(event) || super.onKeyUp(keyCode, event)
     }
 
@@ -815,6 +903,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
         inputView?.cancelVoiceInput()
+        resetShiftTapState()
         // update selection as soon as possible
         // sometimes when restarting input, onUpdateSelection happens before onStartInput, and
         // initialSel{Start,End} is outdated. but it's the client app's responsibility to send
@@ -1185,6 +1274,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     override fun onFinishInput() {
         Timber.d("onFinishInput")
+        resetShiftTapState()
         defaultInputMethodHandledForCurrentWindow = false
         VoiceModelPreloader.onKeyboardHidden()
         postFcitxJob {
