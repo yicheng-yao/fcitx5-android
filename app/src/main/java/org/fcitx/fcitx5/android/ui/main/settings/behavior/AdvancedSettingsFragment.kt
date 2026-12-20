@@ -18,6 +18,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.fcitx.fcitx5.android.R
+import org.fcitx.fcitx5.android.core.SubtypeManager
 import org.fcitx.fcitx5.android.daemon.FcitxDaemon
 import org.fcitx.fcitx5.android.data.UserDataManager
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
@@ -125,6 +126,17 @@ class AdvancedSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance(
                 }
                 exportTimestamp = System.currentTimeMillis()
                 exportLauncher.launch("fcitx5-android_${iso8601UTCDateTime(exportTimestamp)}.zip")
+            }
+        }
+        screen.addPreference(R.string.reload_config) {
+            lifecycleScope.launch {
+                viewModel.fcitx.runOnReady {
+                    reloadConfig()
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        SubtypeManager.syncWith(enabledIme())
+                    }
+                }
+                ctx.toast(R.string.done)
             }
         }
         screen.addPreference(R.string.import_user_data) {

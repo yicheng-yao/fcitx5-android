@@ -14,11 +14,16 @@ import android.view.View
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.core.view.MenuProvider
+import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
+import kotlinx.coroutines.launch
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.ui.common.PaddingPreferenceFragment
 import org.fcitx.fcitx5.android.ui.main.settings.SettingsRoute
+import org.fcitx.fcitx5.android.utils.AppUtil
 import org.fcitx.fcitx5.android.utils.Const
 import org.fcitx.fcitx5.android.utils.addCategory
 import org.fcitx.fcitx5.android.utils.addPreference
@@ -26,6 +31,23 @@ import org.fcitx.fcitx5.android.utils.item
 import org.fcitx.fcitx5.android.utils.navigateWithAnim
 
 class MainFragment : PaddingPreferenceFragment() {
+
+    private val viewModel: MainViewModel by activityViewModels()
+
+    private var currentImePreference: Preference? = null
+
+    override fun onResume() {
+        super.onResume()
+        updateCurrentImePreference()
+    }
+
+    private fun updateCurrentImePreference() {
+        val preference = currentImePreference ?: return
+        lifecycleScope.launch {
+            val entry = viewModel.fcitx.runOnReady { currentIme() }
+            preference.summary = entry.displayName
+        }
+    }
 
     override fun onViewCreated(
         view: View, savedInstanceState: Bundle?
@@ -73,6 +95,21 @@ class MainFragment : PaddingPreferenceFragment() {
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         preferenceScreen = preferenceManager.createPreferenceScreen(requireContext()).apply {
+            val ctx = requireContext()
+            val currentIme = Preference(ctx).apply {
+                title = ctx.getString(R.string.current_input_method_settings)
+                icon = R.drawable.ic_baseline_language_24
+                setOnClickListener {
+                    lifecycleScope.launch {
+                        val entry = viewModel.fcitx.runOnReady { currentIme() }
+                        AppUtil.launchMainToInputMethodConfig(
+                            ctx, entry.uniqueName, entry.displayName
+                        )
+                    }
+                }
+            }
+            currentImePreference = currentIme
+            addPreference(currentIme)
             addCategory("Fcitx") {
                 addDestinationPreference(
                     R.string.global_options,
