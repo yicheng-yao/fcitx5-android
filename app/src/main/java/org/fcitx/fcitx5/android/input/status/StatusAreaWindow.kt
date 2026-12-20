@@ -138,9 +138,9 @@ class StatusAreaWindow : InputWindow.ExtendedInputWindow<StatusAreaWindow>(),
             R.drawable.ic_baseline_keyboard_24,
             floating
         )
-        adapter.entries = Array(statusAreaActions.size) {
+        adapter.entries = Array<StatusAreaEntry>(statusAreaActions.size) {
             StatusAreaEntry.fromAction(statusAreaActions[it])
-        } + arrayOf(keyboardModeEntry)
+        } + keyboardModeEntry
     }
 
     override fun onStatusAreaUpdate(actions: Array<Action>) {
