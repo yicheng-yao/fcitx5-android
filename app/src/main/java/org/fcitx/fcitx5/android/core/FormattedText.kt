@@ -73,6 +73,32 @@ data class FormattedText(
             }
             return FormattedText(strings, flags, cursor)
         }
+
+        private fun Char.isAsciiLetter() = this in 'a'..'z' || this in 'A'..'Z'
+
+        private fun String.isAsciiLetters() = isNotEmpty() && all { it.isAsciiLetter() }
+
+        /**
+         * Fcitx5 Pinyin displays pinyin preedit separated by spaces between syllables.
+         * For an English word typed in pinyin mode, invalid pinyin letters are split
+         * into single-letter syllables (e.g. "p r o j e c t"). Collapse those spaces
+         * when it is clearly an English word so it looks like text typed in English mode.
+         */
+        fun normalizeSpacedAsciiEnglishWord(
+            text: String,
+            candidateTexts: Collection<String> = emptyList()
+        ): String? {
+            if (' ' !in text) return null
+            if (text.any { it != ' ' && !it.isAsciiLetter() }) return null
+            val tokens = text.split(' ').filter { it.isNotEmpty() }
+            if (tokens.size < 2) return null
+            val compact = tokens.joinToString("")
+            val looksLikeEnglishWord = tokens.all { it.length == 1 } ||
+                candidateTexts.any {
+                    it.isAsciiLetters() && it.equals(compact, ignoreCase = true)
+                }
+            return if (looksLikeEnglishWord) compact else null
+        }
     }
 
     val length: Int
@@ -83,6 +109,15 @@ data class FormattedText(
     fun isEmpty() = strings.all { it.isEmpty() }
 
     fun isNotEmpty() = strings.any { it.isNotEmpty() }
+
+    fun normalizeSpacedAsciiWord(candidateTexts: Collection<String> = emptyList()): FormattedText {
+        val plain = toString()
+        val normalized = normalizeSpacedAsciiEnglishWord(plain, candidateTexts) ?: return this
+        val newCursor = if (cursor < 0) cursor
+        else plain.substring(0, cursor.coerceIn(0, plain.length)).count { it != ' ' }
+        val mergedFlags = flags.fold(0) { acc, flag -> acc or flag }
+        return FormattedText(arrayOf(normalized), intArrayOf(mergedFlags), newCursor)
+    }
 
     fun toSpannedString(highlightColor: Int) = buildSpannedString {
         for (i in strings.indices) {

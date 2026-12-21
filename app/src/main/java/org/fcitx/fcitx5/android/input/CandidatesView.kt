@@ -132,7 +132,10 @@ class CandidatesView(
     }
 
     private fun updateUi() {
-        preeditUi.update(inputPanel)
+        val normalizedPreedit = inputPanel.preedit.normalizeSpacedAsciiWord(
+            paged.candidates.map { it.text }
+        )
+        preeditUi.update(inputPanel.copy(preedit = normalizedPreedit))
         preeditUi.root.visibility = if (preeditUi.visible) VISIBLE else GONE
         candidatesUi.update(paged, orientation)
         if (evaluateVisibility()) {

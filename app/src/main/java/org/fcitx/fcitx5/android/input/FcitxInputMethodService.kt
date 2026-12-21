@@ -130,11 +130,15 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     private val composing = CursorRange()
     private var composingText = FormattedText.Empty
+    private var lastClientPreedit = FormattedText.Empty
+    private var candidateTexts: List<String> = emptyList()
     private var voiceComposingActive = false
 
     private fun resetComposingState() {
         composing.clear()
         composingText = FormattedText.Empty
+        lastClientPreedit = FormattedText.Empty
+        candidateTexts = emptyList()
     }
 
     private var cursorUpdateIndex: Int = 0
@@ -314,8 +318,16 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                     }
                 }
             }
+            is FcitxEvent.PagedCandidateEvent -> {
+                candidateTexts = event.data.candidates.map { it.text }
+                if (composing.isNotEmpty() && lastClientPreedit.isNotEmpty()) {
+                    updateComposingText(lastClientPreedit.normalizeSpacedAsciiWord(candidateTexts))
+                }
+            }
             is FcitxEvent.ClientPreeditEvent -> {
-                updateComposingText(event.data)
+                lastClientPreedit = event.data
+                if (event.data.isEmpty()) candidateTexts = emptyList()
+                updateComposingText(event.data.normalizeSpacedAsciiWord(candidateTexts))
             }
             is FcitxEvent.DeleteSurroundingEvent -> {
                 val (before, after) = event.data
@@ -489,9 +501,13 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     fun commitText(text: String, cursor: Int = -1) {
         val ic = currentInputConnection ?: return
+        val normalizedText =
+            FormattedText.normalizeSpacedAsciiEnglishWord(text, candidateTexts) ?: text
+        val normalizedCursor = if (normalizedText == text || cursor < 0) cursor
+        else text.substring(0, cursor.coerceIn(0, text.length)).count { it != ' ' }
         // when composing text equals commit content, finish composing text as-is
-        if (composing.isNotEmpty() && composingText.toString() == text) {
-            val c = if (cursor == -1) text.length else cursor
+        if (composing.isNotEmpty() && composingText.toString() == normalizedText) {
+            val c = if (normalizedCursor == -1) normalizedText.length else normalizedCursor
             val target = composing.start + c
             resetComposingState()
             ic.withBatchEdit {
@@ -507,14 +523,14 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         // or simply prepend before cursor
         val start = if (composing.isEmpty()) selection.latest.start else composing.start
         resetComposingState()
-        if (cursor == -1) {
-            selection.predict(start + text.length)
-            ic.commitText(text, 1)
+        if (normalizedCursor == -1) {
+            selection.predict(start + normalizedText.length)
+            ic.commitText(normalizedText, 1)
         } else {
-            val target = start + cursor
+            val target = start + normalizedCursor
             selection.predict(target)
             ic.withBatchEdit {
-                commitText(text, 1)
+                commitText(normalizedText, 1)
                 setSelection(target, target)
             }
         }
