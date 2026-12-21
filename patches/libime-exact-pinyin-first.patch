@@ -1,0 +1,109 @@
+diff --git a/src/libime/pinyin/pinyincontext.cpp b/src/libime/pinyin/pinyincontext.cpp
+index ff6c69e..2c70b3a 100644
+--- a/src/libime/pinyin/pinyincontext.cpp
++++ b/src/libime/pinyin/pinyincontext.cpp
+@@ -144,6 +144,38 @@ bool hasCorrection(const SentenceResult &candidate) {
+         });
+ }
+ 
++std::string normalizePinyinMatchKey(std::string_view pinyin) {
++    std::string key;
++    key.reserve(pinyin.size());
++    for (char ch : pinyin) {
++        if (ch == '\'') {
++            continue;
++        }
++        auto c = static_cast<unsigned char>(ch);
++        if (c >= 'A' && c <= 'Z') {
++            c = static_cast<unsigned char>(c - 'A' + 'a');
++        }
++        key.push_back(static_cast<char>(c));
++    }
++    return key;
++}
++
++bool isExactPinyinMatch(const SentenceResult &candidate,
++                        std::string_view normalizedInput) {
++    if (normalizedInput.empty()) {
++        return false;
++    }
++    std::string pinyin;
++    for (const auto &node : candidate.sentence()) {
++        const auto &encodedPinyin =
++            node->as<PinyinLatticeNode>().encodedPinyin();
++        if (!encodedPinyin.empty()) {
++            pinyin += PinyinEncoder::decodeFullPinyin(encodedPinyin);
++        }
++    }
++    return normalizePinyinMatchKey(pinyin) == normalizedInput;
++}
++
+ } // namespace
+ 
+ class PinyinContextPrivate : public fcitx::QPtrHolder<PinyinContext> {
+@@ -781,6 +813,39 @@ void PinyinContext::update() {
+         }
+         std::sort(d->candidates_.begin() + beginSize, d->candidates_.end(),
+                   std::greater<>());
++
++        // Exact pinyin matches always come first. Candidates produced through
++        // fuzzy pinyin or typo correction are kept after them as fallback,
++        // while the original ranking inside each group stays unchanged.
++        const auto normalizedInput =
++            normalizePinyinMatchKey(userInput().substr(start));
++        const auto candidateBegin = d->candidates_.begin();
++        const auto sentenceEnd = candidateBegin + beginSize;
++        const auto candidateEnd = d->candidates_.end();
++        const auto exactSentenceEnd = std::stable_partition(
++            candidateBegin, sentenceEnd,
++            [&normalizedInput](const SentenceResult &candidate) {
++                return isExactPinyinMatch(candidate, normalizedInput);
++            });
++        const auto exactWordEnd = std::stable_partition(
++            sentenceEnd, candidateEnd,
++            [&normalizedInput](const SentenceResult &candidate) {
++                return isExactPinyinMatch(candidate, normalizedInput);
++            });
++        const auto exactSentenceCount =
++            static_cast<size_t>(exactSentenceEnd - candidateBegin);
++        const auto exactWordCount =
++            static_cast<size_t>(exactWordEnd - sentenceEnd);
++        // Move exact word candidates before fuzzy/corrected sentence results:
++        // [exact sentences][fuzzy sentences][exact words][fuzzy words] ->
++        // [exact sentences][exact words][fuzzy sentences][fuzzy words].
++        if (exactSentenceCount < beginSize && exactWordCount > 0) {
++            std::rotate(exactSentenceEnd, sentenceEnd, exactWordEnd);
++        }
++        const auto exactWordEndIndex = exactSentenceCount + exactWordCount;
++        const auto fuzzySentenceEndIndex = exactWordEndIndex +
++                                           (beginSize - exactSentenceCount);
++
+         {
+             size_t index = 0;
+             size_t count = 0;
+@@ -796,8 +861,14 @@ void PinyinContext::update() {
+             std::erase_if(
+                 d->candidates_,
+                 [&candidatesSet, &duplicateByPinyin, &duplicateByRange, &index,
+-                 &count, beginSize, limit](const SentenceResult &candidate) {
+-                    bool beforeBeginSize = index++ < beginSize;
++                 &count, exactSentenceCount, exactWordEndIndex,
++                 fuzzySentenceEndIndex,
++                 limit](const SentenceResult &candidate) {
++                    const size_t currentIndex = index++;
++                    const bool isWord =
++                        (currentIndex >= exactSentenceCount &&
++                         currentIndex < exactWordEndIndex) ||
++                        currentIndex >= fuzzySentenceEndIndex;
+                     auto byPinyin = candidateDedupByPinyin(candidate);
+                     if (duplicateByPinyin.contains(byPinyin)) {
+                         return true;
+@@ -808,7 +879,7 @@ void PinyinContext::update() {
+                         return true;
+                     }
+ 
+-                    if (!beforeBeginSize && limit) {
++                    if (isWord && limit) {
+                         const bool isSinglePinyinWord =
+                             candidate.sentence().size() == 1 &&
+                             candidate.sentence()
